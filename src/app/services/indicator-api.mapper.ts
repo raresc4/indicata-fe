@@ -1,9 +1,9 @@
-import { IndicatorContent } from '../models/indicator-content.model';
 import {
   IndicatorBackendStatus,
   IndicatorDetailDto,
   IndicatorListItemDto,
 } from '../models/indicator-api.model';
+import { htmlToIndicatorContent } from './indicator-html';
 import {
   IndicatorCriterion,
   IndicatorDomain,
@@ -19,37 +19,6 @@ export function backendStatusToTreeStatus(status: IndicatorBackendStatus): Indic
 
 export function backendStatusToIndicatorStatus(status: IndicatorBackendStatus): IndicatorStatus {
   return status;
-}
-
-export function contentStringToIndicatorContent(content: string | null): IndicatorContent {
-  if (content === null || content.length === 0) {
-    return { sections: [] };
-  }
-  return {
-    sections: [
-      {
-        id: 'section-content',
-        heading: '',
-        blocks: [{ id: 'block-content', runs: [{ text: content }] }],
-      },
-    ],
-  };
-}
-
-export function indicatorContentToContentString(content: IndicatorContent): string {
-  const parts: string[] = [];
-  for (const section of content.sections) {
-    if (section.heading.length > 0) {
-      parts.push(section.heading);
-    }
-    for (const block of section.blocks) {
-      const text = block.runs.map((run) => run.text).join('');
-      if (text.length > 0) {
-        parts.push(text);
-      }
-    }
-  }
-  return parts.join('\n');
 }
 
 export function codeToIdMap(items: readonly IndicatorListItemDto[]): ReadonlyMap<string, string> {
@@ -157,13 +126,11 @@ export function mapIndicatorDetail(dto: IndicatorDetailDto): IndicatorDetail {
   };
   return {
     indicator,
-    content: contentStringToIndicatorContent(dto.currentVersion?.content ?? null),
+    content: htmlToIndicatorContent(dto.currentVersion?.content ?? null),
     sources: [],
     versions: dto.versions.map(mapVersion),
     currentVersionId: dto.currentVersion?.id ?? null,
     currentVersionContent:
-      dto.currentVersion === null
-        ? null
-        : contentStringToIndicatorContent(dto.currentVersion.content),
+      dto.currentVersion === null ? null : htmlToIndicatorContent(dto.currentVersion.content),
   };
 }

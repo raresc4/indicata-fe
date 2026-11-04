@@ -176,6 +176,14 @@ export const SectionHeading = Node.create({
           'data-section-id': readStringAttr(attributes['sectionId'], ''),
         }),
       },
+      level: {
+        default: 3,
+        parseHTML: (element: HTMLElement): number =>
+          readNumberAttr(element.getAttribute('data-level'), 3),
+        renderHTML: (attributes: Record<string, unknown>): Record<string, string> => ({
+          'data-level': String(readNumberAttr(attributes['level'], 3)),
+        }),
+      },
     };
   },
 
@@ -229,12 +237,154 @@ export const BlockParagraph = Node.create({
   },
 });
 
+export const ListItemBlock = Node.create({
+  name: 'listItemBlock',
+  content: '(blockParagraph | bulletListBlock | orderedListBlock)+',
+  defining: true,
+
+  addAttributes() {
+    return {
+      itemId: {
+        default: '',
+        parseHTML: (element: HTMLElement): string =>
+          readStringAttr(element.getAttribute('data-item-id'), ''),
+        renderHTML: (attributes: Record<string, unknown>): Record<string, string> => ({
+          'data-item-id': readStringAttr(attributes['itemId'], ''),
+        }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'li' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['li', mergeAttributes(HTMLAttributes, { class: 'text-on-surface' }), 0];
+  },
+});
+
+export const BulletListBlock = Node.create({
+  name: 'bulletListBlock',
+  group: 'block',
+  content: 'listItemBlock+',
+
+  addAttributes() {
+    return {
+      listId: {
+        default: '',
+        parseHTML: (element: HTMLElement): string =>
+          readStringAttr(element.getAttribute('data-list-id'), ''),
+        renderHTML: (attributes: Record<string, unknown>): Record<string, string> => ({
+          'data-list-id': readStringAttr(attributes['listId'], ''),
+        }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'ul' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'ul',
+      mergeAttributes(HTMLAttributes, {
+        class: 'font-sans text-on-surface list-disc pl-6',
+      }),
+      0,
+    ];
+  },
+});
+
+export const OrderedListBlock = Node.create({
+  name: 'orderedListBlock',
+  group: 'block',
+  content: 'listItemBlock+',
+
+  addAttributes() {
+    return {
+      listId: {
+        default: '',
+        parseHTML: (element: HTMLElement): string =>
+          readStringAttr(element.getAttribute('data-list-id'), ''),
+        renderHTML: (attributes: Record<string, unknown>): Record<string, string> => ({
+          'data-list-id': readStringAttr(attributes['listId'], ''),
+        }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'ol' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'ol',
+      mergeAttributes(HTMLAttributes, {
+        class: 'font-sans text-on-surface list-decimal pl-6',
+      }),
+      0,
+    ];
+  },
+});
+
+export const LinkMark = Mark.create({
+  name: 'link',
+  inclusive: false,
+
+  addAttributes() {
+    return {
+      href: {
+        default: '',
+        parseHTML: (element: HTMLElement): string =>
+          readStringAttr(element.getAttribute('href'), ''),
+        renderHTML: (attributes: Record<string, unknown>): Record<string, string> => ({
+          href: readStringAttr(attributes['href'], ''),
+        }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'a[href]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'a',
+      mergeAttributes(HTMLAttributes, {
+        rel: 'noopener noreferrer',
+        class: 'text-primary underline',
+      }),
+      0,
+    ];
+  },
+});
+
 export function indicatorEditorExtensions(): readonly AnyExtension[] {
   return [
-    StarterKit.configure({ document: false }),
+    StarterKit.configure({
+      document: false,
+      paragraph: false,
+      heading: false,
+      bulletList: false,
+      orderedList: false,
+      listItem: false,
+      listKeymap: false,
+      link: false,
+      blockquote: false,
+      codeBlock: false,
+      horizontalRule: false,
+    }),
     Document,
     SectionHeading,
     BlockParagraph,
+    BulletListBlock,
+    OrderedListBlock,
+    ListItemBlock,
+    LinkMark,
     Citation,
     MissingDoc,
     Unsourced,

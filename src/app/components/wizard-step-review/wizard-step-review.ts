@@ -6,7 +6,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 
-import { ApiError, ProjectCreateRequest } from '../../models/project.model';
+import { ApiError, ProjectCreateRequest, ProjectResponse } from '../../models/project.model';
 import { WizardState, WizardStepNumber } from '../../models/wizard-state.model';
 import { cycleToLevel } from '../../services/cycle-level.mapper';
 import { ProjectApiService } from '../../services/project-api.service';
@@ -97,8 +97,8 @@ export class WizardStepReview {
       .createProject(request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
-          void this.router.navigate(['/dashboard']);
+        next: (project: ProjectResponse) => {
+          void this.router.navigate(['/project', project.id, 'indicators']);
         },
         error: (error: unknown) => {
           this.creating.set(false);

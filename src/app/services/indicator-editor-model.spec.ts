@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 
-import { IndicatorContent } from '../models/indicator-content.model';
+import { ContentBlock, IndicatorContent, InlineRun } from '../models/indicator-content.model';
 import { INDICATOR_A111_CONTENT } from '../mocks/indicator-a111.mock';
 import {
   CitationNode,
@@ -13,6 +13,13 @@ import {
   fromEditorDoc,
   toEditorDoc,
 } from './indicator-editor-model';
+
+function paragraphRuns(block: ContentBlock): readonly InlineRun[] {
+  if (block.kind === 'list') {
+    throw new Error('expected a paragraph block');
+  }
+  return block.runs;
+}
 
 function inlineNodes(doc: EditorDoc): readonly InlineNode[] {
   const result: InlineNode[] = [];
@@ -84,7 +91,7 @@ describe('indicator-editor-model leading paragraphs', () => {
         },
         {
           type: 'sectionHeading',
-          attrs: { sectionId: 'section-facts' },
+          attrs: { sectionId: 'section-facts', level: 3 },
           content: [{ type: 'text', text: 'Facts' }],
         },
         {
@@ -102,7 +109,7 @@ describe('indicator-editor-model leading paragraphs', () => {
       blocks: [{ id: 'block-typed', runs: [{ text: 'Typed before heading' }] }],
     });
     expect(restored.sections[1].heading).toBe('Facts');
-    expect(restored.sections[1].blocks[0].runs[0].text).toBe('Body');
+    expect(paragraphRuns(restored.sections[1].blocks[0])[0].text).toBe('Body');
   });
 
   it('keeps a document that is only a leading paragraph', () => {
@@ -135,6 +142,9 @@ describe('indicator-editor-model appendStreamedText', () => {
     const restored = fromEditorDoc(next);
     const lastSection = restored.sections[restored.sections.length - 1];
     const lastBlock = lastSection.blocks[lastSection.blocks.length - 1];
+    if (lastBlock.kind === 'list') {
+      throw new Error('expected a paragraph block');
+    }
     const lastRun = lastBlock.runs[lastBlock.runs.length - 1];
     expect(lastRun.text.endsWith(' Addendum.')).toBe(true);
   });
@@ -151,7 +161,7 @@ describe('indicator-editor-model appendStreamedText', () => {
     const next = appendStreamedText(empty, 'hello');
     const restored = fromEditorDoc(next);
     expect(restored.sections).toHaveLength(1);
-    expect(restored.sections[0].blocks[0].runs[0].text).toBe('hello');
+    expect(paragraphRuns(restored.sections[0].blocks[0])[0].text).toBe('hello');
   });
 
   it('reconstructs the concatenation of a sequence of chunks', () => {
@@ -161,7 +171,9 @@ describe('indicator-editor-model appendStreamedText', () => {
       doc = appendStreamedText(doc, chunk);
     }
     const restored = fromEditorDoc(doc);
-    const text = restored.sections[0].blocks[0].runs.map((run) => run.text).join('');
+    const text = paragraphRuns(restored.sections[0].blocks[0])
+      .map((run) => run.text)
+      .join('');
     expect(text).toBe(chunks.join(''));
   });
 });
@@ -195,5 +207,113 @@ describe('indicator-editor-model round-trip property', () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe('indicator-editor-model lists and rich marks', () => {
+  const withList: IndicatorContent = {
+    sections: [
+      {
+        id: 'section-1',
+        heading: 'Heading',
+        blocks: [
+          {
+            id: 'p-1',
+            runs: [
+              { text: 'See ' },
+              { text: 'doc', marks: [{ type: 'link', href: 'https://usvt.ro/x' }] },
+              { text: ' and ' },
+              { text: 'name', marks: [{ type: 'bold' }] },
+            ],
+          },
+          {
+            id: 'list-1',
+            kind: 'list',
+            ordered: false,
+            items: [
+              {
+                id: 'item-1',
+                blocks: [
+                  { id: 'p-item-1', runs: [{ text: 'First item' }] },
+                  {
+                    id: 'list-nested',
+                    kind: 'list',
+                    ordered: true,
+                    items: [
+                      {
+                        id: 'item-nested',
+                        blocks: [{ id: 'p-nested', runs: [{ text: 'Nested' }] }],
+                      },
+                    ],
+                  },
+                ],
+              },
+              { id: 'item-2', blocks: [{ id: 'p-item-2', runs: [{ text: 'Second item' }] }] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it('round-trips content containing a nested list unchanged', () => {
+    expect(fromEditorDoc(toEditorDoc(withList))).toEqual(withList);
+  });
+
+  it('round-trips link, bold, italic, underline, strike, and code marks', () => {
+    const marked: IndicatorContent = {
+      sections: [
+        {
+          id: 's',
+          heading: 'H',
+          blocks: [
+            {
+              id: 'p',
+              runs: [
+                { text: 'a', marks: [{ type: 'bold' }] },
+                { text: 'b', marks: [{ type: 'italic' }] },
+                { text: 'c', marks: [{ type: 'underline' }] },
+                { text: 'd', marks: [{ type: 'strike' }] },
+                { text: 'e', marks: [{ type: 'code' }] },
+                { text: 'f', marks: [{ type: 'link', href: 'https://x.ro' }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(fromEditorDoc(toEditorDoc(marked))).toEqual(marked);
+  });
+
+  it('maps an unordered list to a bulletListBlock and ordered to orderedListBlock', () => {
+    const doc = toEditorDoc(withList);
+    const list = doc.content.find((node) => node.type === 'bulletListBlock');
+    expect(list).toBeDefined();
+    const ordered = toEditorDoc({
+      sections: [
+        {
+          id: 's',
+          heading: 'H',
+          blocks: [
+            {
+              id: 'l',
+              kind: 'list',
+              ordered: true,
+              items: [{ id: 'i', blocks: [{ id: 'p', runs: [{ text: 'x' }] }] }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(ordered.content.some((node) => node.type === 'orderedListBlock')).toBe(true);
+  });
+
+  it('preserves a non-default heading level through a round-trip', () => {
+    const leveled: IndicatorContent = {
+      sections: [
+        { id: 's', heading: 'Big', level: 1, blocks: [{ id: 'p', runs: [{ text: 'x' }] }] },
+      ],
+    };
+    expect(fromEditorDoc(toEditorDoc(leveled))).toEqual(leveled);
   });
 });

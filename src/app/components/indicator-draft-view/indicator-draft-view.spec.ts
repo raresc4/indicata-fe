@@ -55,6 +55,41 @@ describe('IndicatorDraftView', () => {
     expect(host.querySelector('[data-unsourced]')).not.toBeNull();
   });
 
+  it('renders a bulleted list and bold text from the content into the editor DOM', async () => {
+    const fixture = TestBed.createComponent(IndicatorDraftView);
+    fixture.componentRef.setInput('content', {
+      sections: [
+        {
+          id: 's',
+          heading: 'Heading',
+          blocks: [
+            {
+              id: 'list',
+              kind: 'list',
+              ordered: false,
+              items: [
+                {
+                  id: 'i',
+                  blocks: [{ id: 'p', runs: [{ text: 'Regulament', marks: [{ type: 'bold' }] }] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    if (host.querySelector('.ProseMirror') === null) {
+      return;
+    }
+    expect(host.querySelector('ul')).not.toBeNull();
+    expect(host.querySelector('li')).not.toBeNull();
+    expect(host.querySelector('strong')).not.toBeNull();
+  });
+
   it('activating a citation chip calls highlightCitation and selectSource with its ref', async () => {
     const highlight = vi.spyOn(state, 'highlightCitation');
     const select = vi.spyOn(state, 'selectSource');

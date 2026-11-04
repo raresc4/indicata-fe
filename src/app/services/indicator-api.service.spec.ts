@@ -11,7 +11,16 @@ import {
 } from '../models/indicator-api.model';
 import { IndicatorDetail, IndicatorApiService, LoadedVersion } from './indicator-api.service';
 import { IndicatorDomain } from '../models/indicator-tree.model';
-import { contentStringToIndicatorContent } from './indicator-api.mapper';
+import { IndicatorContent } from '../models/indicator-content.model';
+import { htmlToIndicatorContent } from './indicator-html';
+
+function firstParagraphText(content: IndicatorContent): string {
+  const block = content.sections[0].blocks[0];
+  if (block.kind === 'list') {
+    throw new Error('expected a paragraph block');
+  }
+  return block.runs.map((run) => run.text).join('');
+}
 
 describe('IndicatorApiService read endpoints', () => {
   let api: IndicatorApiService;
@@ -65,7 +74,7 @@ describe('IndicatorApiService read endpoints', () => {
         version_number: 1,
         origin: 'generated',
         created_at: '2026-01-01T00:00:00Z',
-        content: 'Backend text',
+        content: '<p>Backend text</p>',
       },
       versions: [
         {
@@ -87,13 +96,13 @@ describe('IndicatorApiService read endpoints', () => {
     req.flush(raw);
 
     expect(detail?.indicator.code).toBe('A.1.1.1');
-    expect(detail?.content.sections[0].blocks[0].runs[0].text).toBe('Backend text');
+    expect(firstParagraphText(detail?.content as IndicatorContent)).toBe('Backend text');
     expect(detail?.versions[0].versionNumber).toBe(1);
     expect(detail?.sources).toEqual([]);
   });
 
-  it('saves a version via PUT with the serialized content and maps the response', () => {
-    const content = contentStringToIndicatorContent('Edited text');
+  it('saves a version via PUT with the serialized HTML content and maps the response', () => {
+    const content = htmlToIndicatorContent('<p>Edited text</p>');
     const raw: RawIndicatorDetail = {
       id: 'id-a111',
       code: 'A.1.1.1',
@@ -105,7 +114,7 @@ describe('IndicatorApiService read endpoints', () => {
         version_number: 3,
         origin: 'edited',
         created_at: '2026-02-02T00:00:00Z',
-        content: 'Edited text',
+        content: '<p>Edited text</p>',
       },
       versions: [
         { id: 'ver-3', version_number: 3, origin: 'edited', created_at: '2026-02-02T00:00:00Z' },
@@ -119,11 +128,11 @@ describe('IndicatorApiService read endpoints', () => {
 
     const req = httpMock.expectOne(`${environment.apiBaseUrl}/indicators/id-a111/versions/ver-3`);
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ content: 'Edited text' });
+    expect(req.request.body).toEqual({ content: '<p>Edited text</p>' });
     req.flush(raw);
 
     expect(detail?.currentVersionId).toBe('ver-3');
-    expect(detail?.content.sections[0].blocks[0].runs[0].text).toBe('Edited text');
+    expect(firstParagraphText(detail?.content as IndicatorContent)).toBe('Edited text');
   });
 
   it('fetches a single version and maps its content into editor content', () => {
@@ -132,7 +141,7 @@ describe('IndicatorApiService read endpoints', () => {
       version_number: 3,
       origin: 'edited',
       created_at: '2026-02-02T00:00:00Z',
-      content: 'Version three text',
+      content: '<p>Version three text</p>',
     };
 
     let loaded: LoadedVersion | undefined;
@@ -145,6 +154,6 @@ describe('IndicatorApiService read endpoints', () => {
     req.flush(raw);
 
     expect(loaded?.versionId).toBe('ver-3');
-    expect(loaded?.content.sections[0].blocks[0].runs[0].text).toBe('Version three text');
+    expect(firstParagraphText(loaded?.content as IndicatorContent)).toBe('Version three text');
   });
 });

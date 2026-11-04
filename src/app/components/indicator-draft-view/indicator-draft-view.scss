@@ -18,6 +18,24 @@
   margin-top: 0.75rem;
 }
 
+:host ::ng-deep .ProseMirror ul,
+:host ::ng-deep .ProseMirror ol {
+  margin-top: 0.75rem;
+}
+
+:host ::ng-deep .ProseMirror li > ul,
+:host ::ng-deep .ProseMirror li > ol {
+  margin-top: 0.25rem;
+}
+
+:host ::ng-deep .ProseMirror li {
+  margin-top: 0.25rem;
+}
+
+:host ::ng-deep .ProseMirror li [data-block-paragraph]:first-child {
+  margin-top: 0;
+}
+
 :host ::ng-deep .ProseMirror [data-human-edited] {
   border-left: 2px solid var(--color-success);
   padding-left: 0.5rem;

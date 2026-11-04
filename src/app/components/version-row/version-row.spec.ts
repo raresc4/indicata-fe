@@ -65,7 +65,7 @@ describe('VersionRow', () => {
     expect((unified.nativeElement.textContent ?? '').replace(/\s+/g, ' ')).toContain('Unified');
   });
 
-  it('emits select with the version number when activated', () => {
+  it('emits select with the version id when activated', () => {
     const fixture = create(VERSION, false, '');
     const emitted = vi.fn();
     fixture.componentInstance.select.subscribe(emitted);
@@ -73,7 +73,7 @@ describe('VersionRow', () => {
     const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
     button.click();
 
-    expect(emitted).toHaveBeenCalledWith(4);
+    expect(emitted).toHaveBeenCalledWith('ver-a111-v4');
   });
 
   it('reflects selection through aria-pressed and the pick label', () => {

@@ -4,7 +4,8 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { IndicatorStateService } from '../../services/indicator-state.service';
-import { stubIndicatorApi } from '../../mocks/indicator-api.stub';
+import { INDICATOR_A111_CONTENT } from '../../mocks/indicator-a111.mock';
+import { INDICATOR_A111_DETAIL, stubIndicatorApi } from '../../mocks/indicator-api.stub';
 import { IndicatorApiService } from '../../services/indicator-api.service';
 import { IndicatorEditorToolbar } from './indicator-editor-toolbar';
 
@@ -87,5 +88,24 @@ describe('IndicatorEditorToolbar', () => {
     const saveButton = buttons.find((b) => (b.textContent ?? '').trim() === 'Save');
 
     expect(saveButton?.disabled).toBe(true);
+  });
+
+  it('shows an unsaved indicator after an edit and a saved indicator after saving', () => {
+    state.loadProjectIndicators('project-1');
+    state.selectIndicator('A.1.1.1');
+
+    const api = TestBed.inject(IndicatorApiService);
+    api.saveVersion = () => of(INDICATOR_A111_DETAIL);
+
+    const fixture = create();
+    state.applyEdit(INDICATOR_A111_CONTENT);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ')).toContain(
+      'Unsaved changes',
+    );
+
+    state.saveActiveVersion();
+    fixture.detectChanges();
+    expect((fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ')).toContain('Saved');
   });
 });

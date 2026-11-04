@@ -21,14 +21,8 @@ import {
   INDICATOR_A111_SOURCES,
   INDICATOR_A111_VERSIONS,
 } from '../mocks/indicator-a111.mock';
-import { INDICATOR_A111_VERSION_CONTENTS } from '../mocks/indicator-a111-version-contents.mock';
-import { diffLines } from './indicator-diff';
-import {
-  buildIndicatorTree,
-  contentStringToIndicatorContent,
-  indicatorContentToContentString,
-  mapIndicatorDetail,
-} from './indicator-api.mapper';
+import { buildIndicatorTree, mapIndicatorDetail } from './indicator-api.mapper';
+import { htmlToIndicatorContent, indicatorContentToHtml } from './indicator-html';
 
 export interface IndicatorDetail {
   readonly indicator: Indicator;
@@ -82,7 +76,7 @@ export class IndicatorApiService {
       .pipe(
         map((raw) => ({
           versionId: raw.id,
-          content: contentStringToIndicatorContent(raw.content),
+          content: htmlToIndicatorContent(raw.content),
         })),
       );
   }
@@ -95,14 +89,6 @@ export class IndicatorApiService {
       versions: INDICATOR_A111_VERSIONS,
       currentVersionId: INDICATOR_A111_VERSIONS[0]?.id ?? null,
       currentVersionContent: INDICATOR_A111_CONTENT,
-    });
-  }
-
-  autosave(code: string, content: IndicatorContent): Observable<IndicatorVersion> {
-    const latest = INDICATOR_A111_VERSIONS[0];
-    return this.mock(`${this.indicatorsUrl}/${code}`, {
-      ...latest,
-      origin: content.sections.length > 0 ? 'edited' : latest.origin,
     });
   }
 
@@ -119,7 +105,7 @@ export class IndicatorApiService {
   ): Observable<IndicatorDetail> {
     return this.http
       .put<RawIndicatorDetail>(`${this.indicatorsUrl}/${indicatorId}/versions/${versionId}`, {
-        content: indicatorContentToContentString(content),
+        content: indicatorContentToHtml(content),
       })
       .pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
   }
@@ -130,16 +116,6 @@ export class IndicatorApiService {
 
   getVersions(code: string): Observable<readonly IndicatorVersion[]> {
     return this.mock(`${this.indicatorsUrl}/${code}/versions`, INDICATOR_A111_VERSIONS);
-  }
-
-  getDiff(code: string, fromVersion: number, toVersion: number): Observable<VersionDiff> {
-    const fromText = INDICATOR_A111_VERSION_CONTENTS[fromVersion] ?? '';
-    const toText = INDICATOR_A111_VERSION_CONTENTS[toVersion] ?? '';
-    return this.mock<VersionDiff>(`${this.indicatorsUrl}/${code}/diff`, {
-      fromVersion,
-      toVersion,
-      segments: diffLines(fromText, toText),
-    });
   }
 
   private endpoint(url: string): string {

@@ -8,7 +8,6 @@ import { of, throwError } from 'rxjs';
 import { INDICATOR_A111_CONTENT, INDICATOR_A111_VERSIONS } from '../../mocks/indicator-a111.mock';
 import {
   INDICATOR_CONTENT_EMPTY,
-  INDICATOR_CONTENT_GENERATING,
   INDICATOR_CONTENT_SOURCED,
 } from '../../mocks/indicator-content-states.mock';
 import { stubIndicatorApi } from '../../mocks/indicator-api.stub';
@@ -67,7 +66,7 @@ describe('IndicatorEditor', () => {
   it('renders the generating view while synthesizing', () => {
     loadDetail(state, {
       indicator: { ...BASE_INDICATOR, status: 'generating' },
-      content: INDICATOR_CONTENT_GENERATING,
+      content: INDICATOR_CONTENT_EMPTY,
       sources: [],
       versions: [],
       currentVersionId: null,
@@ -103,10 +102,10 @@ describe('IndicatorEditor', () => {
     expect(fixture.nativeElement.querySelector('app-indicator-draft-view')).not.toBeNull();
   });
 
-  it('falls back to the empty view when content is null', () => {
+  it('falls back to the empty view when a failed indicator has no content', () => {
     loadDetail(state, {
-      indicator: { ...BASE_INDICATOR, status: 'ready' },
-      content: null as never,
+      indicator: { ...BASE_INDICATOR, status: 'failed' },
+      content: INDICATOR_CONTENT_EMPTY,
       sources: [],
       versions: [],
       currentVersionId: null,
@@ -116,22 +115,44 @@ describe('IndicatorEditor', () => {
     expect(fixture.nativeElement.querySelector('app-indicator-empty-view')).not.toBeNull();
   });
 
-  it('surfaces an inline alert when autosave fails and retries on demand', () => {
+  it('renders the draft view for a failed indicator that still has version content', () => {
+    loadDetail(state, {
+      indicator: { ...BASE_INDICATOR, status: 'failed' },
+      content: INDICATOR_A111_CONTENT,
+      sources: [],
+      versions: [],
+      currentVersionId: 'ver-recovered',
+      currentVersionContent: INDICATOR_A111_CONTENT,
+    });
+    const fixture = render();
+    expect(fixture.nativeElement.querySelector('app-indicator-draft-view')).not.toBeNull();
+  });
+
+  it('surfaces an inline alert when a save fails and retries on demand', () => {
     const api = TestBed.inject(IndicatorApiService);
     loadDetail(state, {
       indicator: { ...BASE_INDICATOR, status: 'ready' },
       content: INDICATOR_A111_CONTENT,
       sources: [],
-      versions: [],
-      currentVersionId: null,
-      currentVersionContent: null,
+      versions: INDICATOR_A111_VERSIONS,
+      currentVersionId: INDICATOR_A111_VERSIONS[0].id,
+      currentVersionContent: INDICATOR_A111_CONTENT,
     });
     const fixture = render();
 
     let shouldFail = true;
-    api.autosave = () =>
-      shouldFail ? throwError(() => new Error('offline')) : of(INDICATOR_A111_VERSIONS[0]);
-    state.applyEdit(INDICATOR_A111_CONTENT);
+    api.saveVersion = () =>
+      shouldFail
+        ? throwError(() => new Error('offline'))
+        : of({
+            indicator: { ...BASE_INDICATOR, status: 'ready' },
+            content: INDICATOR_A111_CONTENT,
+            sources: [],
+            versions: INDICATOR_A111_VERSIONS,
+            currentVersionId: INDICATOR_A111_VERSIONS[0].id,
+            currentVersionContent: INDICATOR_A111_CONTENT,
+          });
+    state.saveActiveVersion();
     fixture.detectChanges();
 
     const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement | null;
@@ -167,13 +188,13 @@ describe('IndicatorEditor', () => {
       indicator: { ...BASE_INDICATOR, status: 'ready' },
       content: INDICATOR_A111_CONTENT,
       sources: [],
-      versions: [],
-      currentVersionId: null,
-      currentVersionContent: null,
+      versions: INDICATOR_A111_VERSIONS,
+      currentVersionId: INDICATOR_A111_VERSIONS[0].id,
+      currentVersionContent: INDICATOR_A111_CONTENT,
     });
     const fixture = render();
-    api.autosave = () => throwError(() => new Error('offline'));
-    state.applyEdit(INDICATOR_A111_CONTENT);
+    api.saveVersion = () => throwError(() => new Error('offline'));
+    state.saveActiveVersion();
     fixture.detectChanges();
     const results = await axe.run(fixture.nativeElement as HTMLElement, {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },

@@ -148,16 +148,37 @@ describe('EvidencePanel', () => {
     ) as HTMLElement[];
     expect(tabs[2].getAttribute('aria-disabled')).toBe('true');
 
-    state.toggleDiffVersion(4);
-    state.toggleDiffVersion(3);
+    state.toggleDiffVersion('ver-a111-v4');
+    state.toggleDiffVersion('ver-a111-v3');
     fixture.detectChanges();
 
     expect(tabs[2].getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('renders a diff for the two selected versions on the Diff tab', () => {
-    state.toggleDiffVersion(3);
-    state.toggleDiffVersion(4);
+    const byId: Record<string, string> = {
+      'ver-a111-v3': 'shared line\nold line',
+      'ver-a111-v4': 'shared line\nnew line',
+    };
+    TestBed.inject(IndicatorApiService).getVersion = (_indicatorId: string, versionId: string) =>
+      of({
+        versionId,
+        content: {
+          sections: [
+            {
+              id: 'section-content',
+              heading: '',
+              blocks: (byId[versionId] ?? '').split('\n').map((line, index) => ({
+                id: `block-${index}`,
+                runs: line.length > 0 ? [{ text: line }] : [],
+              })),
+            },
+          ],
+        },
+      });
+
+    state.toggleDiffVersion('ver-a111-v3');
+    state.toggleDiffVersion('ver-a111-v4');
     state.setEvidenceTab('diff');
     fixture.detectChanges();
 

@@ -4,7 +4,7 @@ import { IndicatorDomain } from './indicator-tree.model';
 import { IndicatorVersion } from './indicator-version.model';
 import { Indicator, IndicatorTreeStatus } from './indicator.model';
 
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
 export type EvidenceTab = 'sources' | 'versions' | 'diff';
 
@@ -22,6 +22,6 @@ export interface IndicatorScreenState {
   readonly versions: readonly IndicatorVersion[];
   readonly selectedSourceId: number | null;
   readonly evidenceTab: EvidenceTab;
-  readonly diffSelection: readonly number[];
+  readonly diffSelection: readonly string[];
   readonly saveStatus: SaveStatus;
 }

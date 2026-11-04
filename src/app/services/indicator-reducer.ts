@@ -48,7 +48,7 @@ export type IndicatorAction =
   | { readonly type: 'selectSource'; readonly ref: number | null }
   | { readonly type: 'addSource'; readonly source: IndicatorSource }
   | { readonly type: 'setEvidenceTab'; readonly tab: EvidenceTab }
-  | { readonly type: 'toggleDiffVersion'; readonly versionNumber: number }
+  | { readonly type: 'toggleDiffVersion'; readonly versionId: string }
   | { readonly type: 'clearDiffVersions' }
   | { readonly type: 'applyContent'; readonly content: IndicatorContent }
   | {
@@ -59,7 +59,8 @@ export type IndicatorAction =
   | { readonly type: 'loadCurrentVersion' }
   | { readonly type: 'setSaveStatus'; readonly status: SaveStatus }
   | { readonly type: 'startGenerating' }
-  | { readonly type: 'finishGenerating'; readonly detail: IndicatorDetailLoad };
+  | { readonly type: 'finishGenerating'; readonly detail: IndicatorDetailLoad }
+  | { readonly type: 'finishSaveVersion'; readonly detail: IndicatorDetailLoad };
 
 export function indicatorReducer(
   state: IndicatorScreenState,
@@ -95,7 +96,7 @@ export function indicatorReducer(
     case 'toggleDiffVersion':
       return {
         ...state,
-        diffSelection: toggleDiffVersion(state.diffSelection, action.versionNumber),
+        diffSelection: toggleDiffVersion(state.diffSelection, action.versionId),
       };
     case 'clearDiffVersions':
       return state.diffSelection.length === 0 ? state : { ...state, diffSelection: [] };
@@ -138,6 +139,15 @@ export function indicatorReducer(
         diffSelection: [],
         saveStatus: 'idle',
       };
+    case 'finishSaveVersion':
+      return {
+        ...state,
+        activeIndicator: action.detail.indicator,
+        currentVersionId: action.detail.currentVersionId,
+        currentVersionContent: action.detail.currentVersionContent,
+        sources: action.detail.sources,
+        versions: action.detail.versions,
+      };
   }
 }
 
@@ -145,12 +155,12 @@ function toggleId(ids: readonly string[], id: string): readonly string[] {
   return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
 }
 
-function toggleDiffVersion(selection: readonly number[], versionNumber: number): readonly number[] {
-  if (selection.includes(versionNumber)) {
-    return selection.filter((value) => value !== versionNumber);
+function toggleDiffVersion(selection: readonly string[], versionId: string): readonly string[] {
+  if (selection.includes(versionId)) {
+    return selection.filter((value) => value !== versionId);
   }
   if (selection.length >= 2) {
-    return [selection[1], versionNumber];
+    return [selection[1], versionId];
   }
-  return [...selection, versionNumber];
+  return [...selection, versionId];
 }

@@ -95,9 +95,9 @@
         @for (version of versions$ | async; track version.id) {
           <app-version-row
             [version]="version"
-            [selected]="isSelected(version.versionNumber, diffSelection$ | async)"
+            [selected]="isSelected(version.id, diffSelection$ | async)"
             [active]="version.id === (activeVersionId$ | async)"
-            [pickLabel]="pickLabel(version.versionNumber, diffSelection$ | async)"
+            [pickLabel]="pickLabel(version.id, diffSelection$ | async)"
             (select)="state.toggleDiffVersion($event)"
             (load)="state.loadVersion($event)"
           />

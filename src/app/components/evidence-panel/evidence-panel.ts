@@ -63,15 +63,15 @@ export class EvidencePanel {
     this.state.addSource({ documentTitle: 'Untitled document', provenance: 'Uploaded' });
   }
 
-  protected isSelected(versionNumber: number, selection: readonly number[] | null): boolean {
-    return selection?.includes(versionNumber) ?? false;
+  protected isSelected(versionId: string, selection: readonly string[] | null): boolean {
+    return selection?.includes(versionId) ?? false;
   }
 
-  protected pickLabel(versionNumber: number, selection: readonly number[] | null): string {
+  protected pickLabel(versionId: string, selection: readonly string[] | null): string {
     if (selection === null) {
       return '';
     }
-    const index = selection.indexOf(versionNumber);
+    const index = selection.indexOf(versionId);
     if (index === -1) {
       return '';
     }

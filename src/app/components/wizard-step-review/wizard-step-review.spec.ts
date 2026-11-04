@@ -64,7 +64,7 @@ describe('WizardStepReview create flow', () => {
     req.flush({ id: 'x' }, { status: 201, statusText: 'Created' });
   });
 
-  it('POSTs the mapped payload and navigates to /dashboard on 201', () => {
+  it('POSTs the mapped payload and navigates to the project indicators page on 201', () => {
     const fixture = TestBed.createComponent(WizardStepReview);
     const component = fixture.componentInstance as unknown as ReviewInternals;
 
@@ -83,7 +83,7 @@ describe('WizardStepReview create flow', () => {
 
     req.flush({ id: 'x' }, { status: 201, statusText: 'Created' });
 
-    expect(navigateSpy).toHaveBeenCalledWith(['/dashboard']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/project', 'x', 'indicators']);
   });
 
   for (const [status, expected] of [

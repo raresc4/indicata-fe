@@ -6,8 +6,6 @@ import {
   backendStatusToTreeStatus,
   buildIndicatorTree,
   codeToIdMap,
-  contentStringToIndicatorContent,
-  indicatorContentToContentString,
   mapIndicatorDetail,
 } from './indicator-api.mapper';
 
@@ -53,56 +51,6 @@ describe('backendStatusToTreeStatus', () => {
   });
 });
 
-describe('contentStringToIndicatorContent', () => {
-  it('wraps a non-empty string in a single section, block, and run', () => {
-    const content = contentStringToIndicatorContent('Hello world');
-    expect(content.sections).toHaveLength(1);
-    expect(content.sections[0].blocks).toHaveLength(1);
-    expect(content.sections[0].blocks[0].runs).toEqual([{ text: 'Hello world' }]);
-  });
-
-  it('returns an empty content for an empty string or null', () => {
-    expect(contentStringToIndicatorContent('')).toEqual({ sections: [] });
-    expect(contentStringToIndicatorContent(null)).toEqual({ sections: [] });
-  });
-});
-
-describe('indicatorContentToContentString', () => {
-  it('round-trips a plain string wrapped by contentStringToIndicatorContent', () => {
-    expect(indicatorContentToContentString(contentStringToIndicatorContent('Hello world'))).toBe(
-      'Hello world',
-    );
-  });
-
-  it('joins headings and block text across sections with newlines', () => {
-    const content: IndicatorContent = {
-      sections: [
-        {
-          id: 's1',
-          heading: 'Overview',
-          blocks: [
-            { id: 'b1', runs: [{ text: 'First ' }, { text: 'paragraph' }] },
-            { id: 'b2', runs: [{ text: 'Second paragraph' }] },
-          ],
-        },
-        {
-          id: 's2',
-          heading: '',
-          blocks: [{ id: 'b3', runs: [{ text: 'Tail' }] }],
-        },
-      ],
-    };
-
-    expect(indicatorContentToContentString(content)).toBe(
-      'Overview\nFirst paragraph\nSecond paragraph\nTail',
-    );
-  });
-
-  it('returns an empty string for empty content', () => {
-    expect(indicatorContentToContentString({ sections: [] })).toBe('');
-  });
-});
-
 describe('codeToIdMap', () => {
   it('maps each code to its backend id', () => {
     const map = codeToIdMap(LIST);
@@ -112,8 +60,16 @@ describe('codeToIdMap', () => {
   });
 });
 
+function firstParagraphText(content: IndicatorContent): string {
+  const block = content.sections[0].blocks[0];
+  if (block.kind === 'list') {
+    throw new Error('expected a paragraph block');
+  }
+  return block.runs.map((run) => run.text).join('');
+}
+
 describe('mapIndicatorDetail', () => {
-  it('maps a detail with a current version into plain-text content and versions', () => {
+  it('maps a detail with an HTML current version into structured content and versions', () => {
     const dto: IndicatorDetailDto = {
       id: 'id-a111',
       code: 'A.1.1.1',
@@ -125,7 +81,7 @@ describe('mapIndicatorDetail', () => {
         versionNumber: 2,
         origin: 'edited',
         createdAt: '2026-01-01T00:00:00Z',
-        content: 'Generated text',
+        content: '<h3>Prezentarea stării de fapt</h3><p>Generated text</p>',
       },
       versions: [
         { id: 'ver-1', versionNumber: 1, origin: 'generated', createdAt: '2026-01-01T00:00:00Z' },
@@ -142,12 +98,17 @@ describe('mapIndicatorDetail', () => {
       position: 1,
       status: 'ready',
     });
-    expect(detail.content.sections[0].blocks[0].runs[0].text).toBe('Generated text');
+    expect(detail.content.sections[0].heading).toBe('Prezentarea stării de fapt');
+    expect(detail.content.sections[0].level).toBe(3);
+    expect(firstParagraphText(detail.content)).toBe('Generated text');
     expect(detail.sources).toEqual([]);
     expect(detail.versions).toHaveLength(2);
     expect(detail.versions[0].versionNumber).toBe(1);
     expect(detail.currentVersionId).toBe('ver-2');
-    expect(detail.currentVersionContent?.sections[0].blocks[0].runs[0].text).toBe('Generated text');
+    expect(detail.currentVersionContent).not.toBeNull();
+    expect(firstParagraphText(detail.currentVersionContent as IndicatorContent)).toBe(
+      'Generated text',
+    );
   });
 
   it('maps a detail without a current version into empty content', () => {

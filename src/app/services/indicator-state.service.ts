@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, Observable, Subject, of } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, forkJoin, of } from 'rxjs';
 import { distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 
 import { IndicatorContent } from '../models/indicator-content.model';
@@ -9,10 +9,12 @@ import {
   IndicatorScreenState,
   SaveStatus,
 } from '../models/indicator-screen-state.model';
+import { IndicatorVersion } from '../models/indicator-version.model';
 import { Indicator, IndicatorTreeStatus } from '../models/indicator.model';
 import { AddSourceRequest, DocumentApiService } from './document-api.service';
 import { buildIndicatorTree, codeToIdMap } from './indicator-api.mapper';
 import { IndicatorApiService, LoadedVersion, VersionDiff } from './indicator-api.service';
+import { diffLines } from './indicator-diff';
 import {
   INITIAL_INDICATOR_SCREEN_STATE,
   IndicatorAction,
@@ -22,6 +24,7 @@ import {
   IndicatorProgress,
   IndicatorViewToken,
   adjacentCode,
+  contentToPlainText,
   progress,
   unsourcedCount,
   viewTokenFor,
@@ -75,52 +78,54 @@ export class IndicatorStateService {
     distinctUntilChanged(),
   );
 
-  readonly diffSelection$: Observable<readonly number[]> = this.state$.pipe(
+  readonly diffSelection$: Observable<readonly string[]> = this.state$.pipe(
     map((state) => state.diffSelection),
     distinctUntilChanged((a, b) => a.length === b.length && a.every((v, i) => v === b[i])),
   );
 
-  readonly diffPair$: Observable<readonly [number, number] | null> = this.diffSelection$.pipe(
-    map((selection) => {
-      if (selection.length < 2) {
-        return null;
-      }
-      const [a, b] = selection;
-      return (a < b ? [a, b] : [b, a]) as [number, number];
-    }),
-    distinctUntilChanged((a, b) =>
-      a === null || b === null ? a === b : a[0] === b[0] && a[1] === b[1],
-    ),
+  readonly diffPair$: Observable<DiffPair | null> = this.state$.pipe(
+    map((state) => diffPair(state.diffSelection, state.versions)),
+    distinctUntilChanged(diffPairEquals),
   );
 
   readonly diff$: Observable<VersionDiff | null> = this.state$.pipe(
     map((state) => {
-      const code = state.activeIndicator?.code ?? null;
-      if (code === null || state.diffSelection.length < 2) {
+      const indicatorId = state.activeIndicator?.id ?? null;
+      const pair = diffPair(state.diffSelection, state.versions);
+      if (indicatorId === null || pair === null) {
         return null;
       }
-      const [a, b] = state.diffSelection;
-      const from = Math.min(a, b);
-      const to = Math.max(a, b);
-      return { code, from, to };
+      return { indicatorId, pair };
     }),
     distinctUntilChanged(
       (a, b) =>
         (a === null) === (b === null) &&
-        (a === null || (a.code === b?.code && a.from === b?.from && a.to === b?.to)),
+        (a === null || (a.indicatorId === b?.indicatorId && diffPairEquals(a.pair, b.pair))),
     ),
-    switchMap((request) =>
-      request === null ? of(null) : this.api.getDiff(request.code, request.from, request.to),
-    ),
+    switchMap((request) => {
+      if (request === null) {
+        return of(null);
+      }
+      const { indicatorId, pair } = request;
+      return forkJoin([
+        this.api.getVersion(indicatorId, pair.fromId),
+        this.api.getVersion(indicatorId, pair.toId),
+      ]).pipe(
+        map(([from, to]): VersionDiff => ({
+          fromVersion: pair.fromVersion,
+          toVersion: pair.toVersion,
+          segments: diffLines(contentToPlainText(from.content), contentToPlainText(to.content)),
+        })),
+      );
+    }),
   );
 
   readonly viewToken$: Observable<IndicatorViewToken> = this.state$.pipe(
     map((state) => {
-      const status = state.activeIndicator?.status ?? 'empty';
-      if (status === 'ready' && state.content === null) {
-        return 'empty';
+      if (hasDraftContent(state.content)) {
+        return 'draft';
       }
-      return viewTokenFor(status);
+      return viewTokenFor(state.activeIndicator?.status ?? 'empty');
     }),
     distinctUntilChanged(),
   );
@@ -227,8 +232,8 @@ export class IndicatorStateService {
     this.dispatch({ type: 'setEvidenceTab', tab });
   }
 
-  toggleDiffVersion(versionNumber: number): void {
-    this.dispatch({ type: 'toggleDiffVersion', versionNumber });
+  toggleDiffVersion(versionId: string): void {
+    this.dispatch({ type: 'toggleDiffVersion', versionId });
   }
 
   clearDiffVersions(): void {
@@ -247,15 +252,7 @@ export class IndicatorStateService {
 
   applyEdit(patch: IndicatorContent): void {
     this.dispatch({ type: 'applyContent', content: patch });
-    const code = this.snapshot.activeIndicator?.code;
-    if (code === undefined) {
-      return;
-    }
-    this.dispatch({ type: 'setSaveStatus', status: 'saving' });
-    this.api.autosave(code, patch).subscribe({
-      next: () => this.dispatch({ type: 'setSaveStatus', status: 'saved' }),
-      error: () => this.dispatch({ type: 'setSaveStatus', status: 'error' }),
-    });
+    this.dispatch({ type: 'setSaveStatus', status: 'dirty' });
   }
 
   generate(code?: string): void {
@@ -277,7 +274,7 @@ export class IndicatorStateService {
     this.dispatch({ type: 'setSaveStatus', status: 'saving' });
     this.api.saveVersion(indicatorId, versionId, content).subscribe({
       next: (detail) => {
-        this.dispatch({ type: 'finishGenerating', detail });
+        this.dispatch({ type: 'finishSaveVersion', detail });
         this.dispatch({ type: 'setSaveStatus', status: 'saved' });
       },
       error: () => this.dispatch({ type: 'setSaveStatus', status: 'error' }),
@@ -308,4 +305,47 @@ export class IndicatorStateService {
       this.subject.next(next);
     }
   }
+}
+
+function hasDraftContent(content: IndicatorContent | null): boolean {
+  return content !== null && content.sections.length > 0;
+}
+
+interface DiffPair {
+  readonly fromId: string;
+  readonly toId: string;
+  readonly fromVersion: number;
+  readonly toVersion: number;
+}
+
+function diffPair(
+  selection: readonly string[],
+  versions: readonly IndicatorVersion[],
+): DiffPair | null {
+  if (selection.length < 2) {
+    return null;
+  }
+  const [first, second] = selection;
+  const firstVersion = versions.find((version) => version.id === first);
+  const secondVersion = versions.find((version) => version.id === second);
+  if (firstVersion === undefined || secondVersion === undefined) {
+    return null;
+  }
+  const [from, to] =
+    firstVersion.versionNumber <= secondVersion.versionNumber
+      ? [firstVersion, secondVersion]
+      : [secondVersion, firstVersion];
+  return {
+    fromId: from.id,
+    toId: to.id,
+    fromVersion: from.versionNumber,
+    toVersion: to.versionNumber,
+  };
+}
+
+function diffPairEquals(a: DiffPair | null, b: DiffPair | null): boolean {
+  if (a === null || b === null) {
+    return a === b;
+  }
+  return a.fromId === b.fromId && a.toId === b.toId;
 }

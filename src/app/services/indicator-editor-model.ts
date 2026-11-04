@@ -1,13 +1,19 @@
 import {
   ContentBlock,
   ContentSection,
+  HeadingLevel,
   InlineMark,
   InlineRun,
   IndicatorContent,
+  ListBlock,
+  ListItem,
+  ParagraphBlock,
+  isListBlock,
 } from '../models/indicator-content.model';
 
 export interface SectionHeadingAttrs {
   readonly sectionId: string;
+  readonly level: HeadingLevel;
 }
 
 export interface SectionHeadingNode {
@@ -26,6 +32,36 @@ export interface BlockParagraphNode {
   readonly content?: readonly InlineNode[];
 }
 
+export interface ListItemAttrs {
+  readonly itemId: string;
+}
+
+export interface ListItemNode {
+  readonly type: 'listItemBlock';
+  readonly attrs: ListItemAttrs;
+  readonly content: readonly ListChildNode[];
+}
+
+export interface ListAttrs {
+  readonly listId: string;
+}
+
+export interface BulletListNode {
+  readonly type: 'bulletListBlock';
+  readonly attrs: ListAttrs;
+  readonly content: readonly ListItemNode[];
+}
+
+export interface OrderedListNode {
+  readonly type: 'orderedListBlock';
+  readonly attrs: ListAttrs;
+  readonly content: readonly ListItemNode[];
+}
+
+export type ListNode = BulletListNode | OrderedListNode;
+
+export type ListChildNode = BlockParagraphNode | ListNode;
+
 export interface UnsourcedMarkJson {
   readonly type: 'unsourced';
 }
@@ -34,7 +70,40 @@ export interface HumanEditedMarkJson {
   readonly type: 'humanEdited';
 }
 
-export type TextMarkJson = UnsourcedMarkJson | HumanEditedMarkJson;
+export interface BoldMarkJson {
+  readonly type: 'bold';
+}
+
+export interface ItalicMarkJson {
+  readonly type: 'italic';
+}
+
+export interface UnderlineMarkJson {
+  readonly type: 'underline';
+}
+
+export interface StrikeMarkJson {
+  readonly type: 'strike';
+}
+
+export interface CodeMarkJson {
+  readonly type: 'code';
+}
+
+export interface LinkMarkJson {
+  readonly type: 'link';
+  readonly attrs: { readonly href: string };
+}
+
+export type TextMarkJson =
+  | UnsourcedMarkJson
+  | HumanEditedMarkJson
+  | BoldMarkJson
+  | ItalicMarkJson
+  | UnderlineMarkJson
+  | StrikeMarkJson
+  | CodeMarkJson
+  | LinkMarkJson;
 
 export interface TextNode {
   readonly type: 'text';
@@ -63,7 +132,7 @@ export interface MissingDocNode {
 
 export type InlineNode = TextNode | CitationNode | MissingDocNode;
 
-export type DocNode = SectionHeadingNode | BlockParagraphNode;
+export type DocNode = SectionHeadingNode | BlockParagraphNode | ListNode;
 
 export interface EditorDoc {
   readonly type: 'doc';
@@ -73,10 +142,33 @@ export interface EditorDoc {
 function textMarksFor(marks: readonly InlineMark[]): readonly TextMarkJson[] {
   const result: TextMarkJson[] = [];
   for (const mark of marks) {
-    if (mark.type === 'unsourced') {
-      result.push({ type: 'unsourced' });
-    } else if (mark.type === 'human-edited') {
-      result.push({ type: 'humanEdited' });
+    switch (mark.type) {
+      case 'unsourced':
+        result.push({ type: 'unsourced' });
+        break;
+      case 'human-edited':
+        result.push({ type: 'humanEdited' });
+        break;
+      case 'bold':
+        result.push({ type: 'bold' });
+        break;
+      case 'italic':
+        result.push({ type: 'italic' });
+        break;
+      case 'underline':
+        result.push({ type: 'underline' });
+        break;
+      case 'strike':
+        result.push({ type: 'strike' });
+        break;
+      case 'code':
+        result.push({ type: 'code' });
+        break;
+      case 'link':
+        result.push({ type: 'link', attrs: { href: mark.href } });
+        break;
+      default:
+        break;
     }
   }
   return result;
@@ -100,7 +192,7 @@ function runToInlineNode(run: InlineRun): InlineNode {
   return { type: 'text', text: run.text };
 }
 
-function blockToParagraph(block: ContentBlock): BlockParagraphNode {
+function paragraphToNode(block: ParagraphBlock): BlockParagraphNode {
   const content = block.runs.map(runToInlineNode);
   if (content.length === 0) {
     return { type: 'blockParagraph', attrs: { blockId: block.id } };
@@ -108,17 +200,49 @@ function blockToParagraph(block: ContentBlock): BlockParagraphNode {
   return { type: 'blockParagraph', attrs: { blockId: block.id }, content };
 }
 
+function listItemToNode(item: ListItem): ListItemNode {
+  const content = item.blocks.map(blockToListChild);
+  const safeContent =
+    content.length > 0
+      ? content
+      : [{ type: 'blockParagraph', attrs: { blockId: '' } } as BlockParagraphNode];
+  return { type: 'listItemBlock', attrs: { itemId: item.id }, content: safeContent };
+}
+
+function listToNode(block: ListBlock): ListNode {
+  const content = block.items.map(listItemToNode);
+  const attrs: ListAttrs = { listId: block.id };
+  return block.ordered
+    ? { type: 'orderedListBlock', attrs, content }
+    : { type: 'bulletListBlock', attrs, content };
+}
+
+function blockToListChild(block: ContentBlock): ListChildNode {
+  if (isListBlock(block)) {
+    return listToNode(block);
+  }
+  return paragraphToNode(block);
+}
+
+function blockToDocNode(block: ContentBlock): DocNode {
+  if (isListBlock(block)) {
+    return listToNode(block);
+  }
+  return paragraphToNode(block);
+}
+
 function sectionToNodes(section: ContentSection): readonly DocNode[] {
+  const level = section.level ?? 3;
   const heading: SectionHeadingNode =
     section.heading.length > 0
       ? {
           type: 'sectionHeading',
-          attrs: { sectionId: section.id },
+          attrs: { sectionId: section.id, level },
           content: [{ type: 'text', text: section.heading }],
         }
-      : { type: 'sectionHeading', attrs: { sectionId: section.id } };
-  const paragraphs = section.blocks.map(blockToParagraph);
-  return [heading, ...paragraphs];
+      : { type: 'sectionHeading', attrs: { sectionId: section.id, level } };
+  const blocks = section.blocks.map(blockToDocNode);
+  return [heading, ...blocks];
 }
 
 export function toEditorDoc(content: IndicatorContent): EditorDoc {
@@ -137,10 +261,33 @@ function marksFromText(marks: readonly TextMarkJson[] | undefined): readonly Inl
   }
   const result: InlineMark[] = [];
   for (const mark of marks) {
-    if (mark.type === 'unsourced') {
-      result.push({ type: 'unsourced' });
-    } else if (mark.type === 'humanEdited') {
-      result.push({ type: 'human-edited' });
+    switch (mark.type) {
+      case 'unsourced':
+        result.push({ type: 'unsourced' });
+        break;
+      case 'humanEdited':
+        result.push({ type: 'human-edited' });
+        break;
+      case 'bold':
+        result.push({ type: 'bold' });
+        break;
+      case 'italic':
+        result.push({ type: 'italic' });
+        break;
+      case 'underline':
+        result.push({ type: 'underline' });
+        break;
+      case 'strike':
+        result.push({ type: 'strike' });
+        break;
+      case 'code':
+        result.push({ type: 'code' });
+        break;
+      case 'link':
+        result.push({ type: 'link', href: mark.attrs.href });
+        break;
+      default:
+        break;
     }
   }
   return result;
@@ -170,31 +317,100 @@ function headingText(node: SectionHeadingNode): string {
   return node.content.map((text) => text.text).join('');
 }
 
-function paragraphToBlock(node: BlockParagraphNode): ContentBlock {
+function headingLevel(node: SectionHeadingNode): HeadingLevel {
+  const level = node.attrs?.level;
+  return level === undefined ? 3 : level;
+}
+
+function paragraphToBlock(node: BlockParagraphNode): ParagraphBlock {
   const runs = (node.content ?? []).map(inlineNodeToRun);
   return { id: node.attrs?.blockId ?? '', runs };
 }
 
+function listItemToBlock(node: ListItemNode): ListItem {
+  const blocks = node.content.map(listChildToBlock);
+  return { id: node.attrs?.itemId ?? '', blocks };
+}
+
+function listToBlock(node: ListNode): ListBlock {
+  const items = node.content.map(listItemToBlock);
+  return {
+    id: node.attrs?.listId ?? '',
+    kind: 'list',
+    ordered: node.type === 'orderedListBlock',
+    items,
+  };
+}
+
+function listChildToBlock(node: ListChildNode): ContentBlock {
+  if (node.type === 'bulletListBlock' || node.type === 'orderedListBlock') {
+    return listToBlock(node);
+  }
+  return paragraphToBlock(node);
+}
+
 export function fromEditorDoc(doc: EditorDoc): IndicatorContent {
   const sections: ContentSection[] = [];
-  let current: { id: string; heading: string; blocks: ContentBlock[] } | null = null;
+  let current: {
+    id: string;
+    heading: string;
+    level: HeadingLevel;
+    blocks: ContentBlock[];
+  } | null = null;
+
+  const pushSection = (section: {
+    id: string;
+    heading: string;
+    level: HeadingLevel;
+    blocks: ContentBlock[];
+  }): void => {
+    sections.push(toContentSection(section));
+  };
+
   for (const node of doc.content) {
     if (node.type === 'sectionHeading') {
       if (current !== null) {
-        sections.push({ id: current.id, heading: current.heading, blocks: current.blocks });
+        pushSection(current);
       }
-      current = { id: node.attrs?.sectionId ?? '', heading: headingText(node), blocks: [] };
+      current = {
+        id: node.attrs?.sectionId ?? '',
+        heading: headingText(node),
+        level: headingLevel(node),
+        blocks: [],
+      };
+      continue;
+    }
+    if (current === null) {
+      current = { id: '', heading: '', level: 3, blocks: [] };
+    }
+    if (node.type === 'bulletListBlock' || node.type === 'orderedListBlock') {
+      current.blocks.push(listToBlock(node));
     } else {
-      if (current === null) {
-        current = { id: '', heading: '', blocks: [] };
-      }
       current.blocks.push(paragraphToBlock(node));
     }
   }
   if (current !== null) {
-    sections.push({ id: current.id, heading: current.heading, blocks: current.blocks });
+    pushSection(current);
   }
+
   return { sections };
+}
+
+function toContentSection(section: {
+  id: string;
+  heading: string;
+  level: HeadingLevel;
+  blocks: ContentBlock[];
+}): ContentSection {
+  if (section.level === 3) {
+    return { id: section.id, heading: section.heading, blocks: section.blocks };
+  }
+  return {
+    id: section.id,
+    heading: section.heading,
+    level: section.level,
+    blocks: section.blocks,
+  };
 }
 
 function appendTextToParagraph(node: BlockParagraphNode, text: string): BlockParagraphNode {
@@ -215,7 +431,7 @@ function appendTextToParagraph(node: BlockParagraphNode, text: string): BlockPar
 function emptyStreamDoc(text: string): EditorDoc {
   const section: SectionHeadingNode = {
     type: 'sectionHeading',
-    attrs: { sectionId: 'section-streamed' },
+    attrs: { sectionId: 'section-streamed', level: 3 },
   };
   const paragraph: BlockParagraphNode = {
     type: 'blockParagraph',

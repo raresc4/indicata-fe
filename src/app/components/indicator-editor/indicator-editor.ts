@@ -65,9 +65,6 @@ export class IndicatorEditor {
   }
 
   protected onRetrySave(): void {
-    const content = this.state.snapshot.content;
-    if (content !== null) {
-      this.state.applyEdit(content);
-    }
+    this.state.saveActiveVersion();
   }
 }

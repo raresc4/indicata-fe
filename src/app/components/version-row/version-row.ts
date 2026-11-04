@@ -35,7 +35,7 @@ export class VersionRow {
   readonly active = input<boolean>(false);
   readonly pickLabel = input<string>('');
 
-  readonly select = output<number>();
+  readonly select = output<string>();
   readonly load = output<string>();
 
   protected readonly originPresentation = computed<OriginPresentation>(
@@ -66,7 +66,7 @@ export class VersionRow {
   );
 
   protected emitSelect(): void {
-    this.select.emit(this.version().versionNumber);
+    this.select.emit(this.version().id);
   }
 
   protected emitLoad(): void {

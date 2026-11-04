@@ -1,4 +1,10 @@
-import { IndicatorContent } from '../models/indicator-content.model';
+import {
+  ContentBlock,
+  IndicatorContent,
+  InlineMarkType,
+  InlineRun,
+  isListBlock,
+} from '../models/indicator-content.model';
 import { IndicatorDomain, IndicatorTreeRow } from '../models/indicator-tree.model';
 import { IndicatorStatus, IndicatorTreeStatus } from '../models/indicator.model';
 
@@ -26,38 +32,74 @@ export function viewTokenFor(status: IndicatorStatus): IndicatorViewToken {
   }
 }
 
-export function unsourcedCount(content: IndicatorContent | null): number {
+export function collectRuns(blocks: readonly ContentBlock[]): readonly InlineRun[] {
+  const runs: InlineRun[] = [];
+  for (const block of blocks) {
+    if (isListBlock(block)) {
+      for (const item of block.items) {
+        for (const run of collectRuns(item.blocks)) {
+          runs.push(run);
+        }
+      }
+    } else {
+      for (const run of block.runs) {
+        runs.push(run);
+      }
+    }
+  }
+  return runs;
+}
+
+function markCount(content: IndicatorContent | null, type: InlineMarkType): number {
   if (content === null) {
     return 0;
   }
   let count = 0;
   for (const section of content.sections) {
-    for (const block of section.blocks) {
-      for (const run of block.runs) {
-        if (run.marks?.some((mark) => mark.type === 'unsourced')) {
-          count += 1;
-        }
+    for (const run of collectRuns(section.blocks)) {
+      if (run.marks?.some((mark) => mark.type === type)) {
+        count += 1;
       }
     }
   }
   return count;
 }
 
-export function citationCount(content: IndicatorContent | null): number {
-  if (content === null) {
-    return 0;
-  }
-  let count = 0;
-  for (const section of content.sections) {
-    for (const block of section.blocks) {
-      for (const run of block.runs) {
-        if (run.marks?.some((mark) => mark.type === 'citation')) {
-          count += 1;
+function blockLines(blocks: readonly ContentBlock[]): readonly string[] {
+  const lines: string[] = [];
+  for (const block of blocks) {
+    if (isListBlock(block)) {
+      for (const item of block.items) {
+        for (const line of blockLines(item.blocks)) {
+          lines.push(line);
         }
       }
+    } else {
+      lines.push(block.runs.map((run) => run.text).join(''));
     }
   }
-  return count;
+  return lines;
+}
+
+export function contentToPlainText(content: IndicatorContent): string {
+  const lines: string[] = [];
+  for (const section of content.sections) {
+    if (section.heading.length > 0) {
+      lines.push(section.heading);
+    }
+    for (const line of blockLines(section.blocks)) {
+      lines.push(line);
+    }
+  }
+  return lines.join('\n');
+}
+
+export function unsourcedCount(content: IndicatorContent | null): number {
+  return markCount(content, 'unsourced');
+}
+
+export function citationCount(content: IndicatorContent | null): number {
+  return markCount(content, 'citation');
 }
 
 export function progress(tree: readonly IndicatorDomain[]): IndicatorProgress {
