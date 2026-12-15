@@ -67,7 +67,13 @@
     <app-indicator-action-bar />
   } @else {
     <div class="flex flex-1 items-center justify-center p-12">
-      <p class="text-on-surface-variant text-sm">Select an indicator to begin.</p>
+      @if (projectEmpty$ | async) {
+        <p class="text-on-surface-variant text-sm">
+          This project has no indicators yet. Only the doctorate catalog is available.
+        </p>
+      } @else {
+        <p class="text-on-surface-variant text-sm">Select an indicator to begin.</p>
+      }
     </div>
   }
 }

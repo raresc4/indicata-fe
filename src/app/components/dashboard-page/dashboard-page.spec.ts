@@ -82,3 +82,46 @@ describe('DashboardPage', () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+describe('DashboardPage with an empty project', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<DashboardPage>>;
+  let detailCalls: number;
+
+  beforeEach(() => {
+    detailCalls = 0;
+    TestBed.configureTestingModule({
+      imports: [DashboardPage],
+      providers: [
+        provideHttpClient(),
+        { provide: ActivatedRoute, useValue: activatedRouteStub('project-empty') },
+      ],
+    });
+
+    const api = TestBed.inject(IndicatorApiService);
+    api.getProjectIndicators = () => of([]);
+    api.getIndicatorDetail = () => {
+      detailCalls += 1;
+      return of(DETAIL);
+    };
+
+    fixture = TestBed.createComponent(DashboardPage);
+    fixture.detectChanges();
+  });
+
+  it('selects nothing and shows the empty-project message in the tree and the editor', () => {
+    const state = fixture.debugElement.injector.get(IndicatorStateService);
+    const text = ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+
+    expect(state.snapshot.activeIndicator).toBeNull();
+    expect(detailCalls).toBe(0);
+    expect(text.split('This project has no indicators yet.').length - 1).toBe(2);
+    expect(text).not.toContain('Select an indicator to begin.');
+  });
+
+  it('has no detectable accessibility violations', async () => {
+    const results = await axe.run(fixture.nativeElement as HTMLElement, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+  });
+});

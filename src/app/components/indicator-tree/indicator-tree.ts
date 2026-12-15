@@ -50,6 +50,7 @@ export class IndicatorTree {
   protected readonly filterOpen = signal<boolean>(false);
 
   protected readonly progress$ = this.state.progress$;
+  protected readonly projectEmpty$ = this.state.projectEmpty$;
   protected readonly activeCode$ = this.state.activeIndicator$.pipe(
     map((indicator) => indicator?.code ?? null),
   );

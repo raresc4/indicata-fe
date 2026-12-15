@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import axe from 'axe-core';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { stubIndicatorApi } from '../../mocks/indicator-api.stub';
@@ -76,6 +77,40 @@ describe('IndicatorTree', () => {
     expect(footer).toContain('Draft');
     expect(footer).toContain('Review');
     expect(footer).not.toContain('Approved');
+  });
+
+  it('has no detectable accessibility violations', async () => {
+    const results = await axe.run(fixture.nativeElement as HTMLElement, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+  });
+});
+
+describe('IndicatorTree with an empty project', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<IndicatorTree>>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [IndicatorTree],
+      providers: [provideHttpClient(), IndicatorStateService],
+    });
+    TestBed.inject(IndicatorApiService).getProjectIndicators = () => of([]);
+    TestBed.inject(IndicatorStateService).loadTree('project-empty');
+    fixture = TestBed.createComponent(IndicatorTree);
+    fixture.detectChanges();
+  });
+
+  it('shows the empty-project message instead of the no-match message', () => {
+    const text = (fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).toContain('This project has no indicators yet.');
+    expect(text).not.toContain('No indicators match.');
+  });
+
+  it('hides the reviewed progress header and bar', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent ?? '').not.toContain('reviewed');
+    expect(el.querySelector('[role="progressbar"]')).toBeNull();
   });
 
   it('has no detectable accessibility violations', async () => {

@@ -49,9 +49,7 @@ describe('IndicatorApiService read endpoints', () => {
       tree = value;
     });
 
-    const req = httpMock.expectOne(
-      `${environment.apiBaseUrl}/indicators/fromProjectId/project-123`,
-    );
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/projects/project-123/indicators`);
     expect(req.request.method).toBe('GET');
     req.flush(list);
 
@@ -87,11 +85,13 @@ describe('IndicatorApiService read endpoints', () => {
     };
 
     let detail: IndicatorDetail | undefined;
-    api.getIndicatorDetail('id-a111').subscribe((value) => {
+    api.getIndicatorDetail('project-123', 'id-a111').subscribe((value) => {
       detail = value;
     });
 
-    const req = httpMock.expectOne(`${environment.apiBaseUrl}/indicators/id-a111`);
+    const req = httpMock.expectOne(
+      `${environment.apiBaseUrl}/projects/project-123/indicators/id-a111`,
+    );
     expect(req.request.method).toBe('GET');
     req.flush(raw);
 
@@ -122,11 +122,13 @@ describe('IndicatorApiService read endpoints', () => {
     };
 
     let detail: IndicatorDetail | undefined;
-    api.saveVersion('id-a111', 'ver-3', content).subscribe((value) => {
+    api.saveVersion('project-123', 'id-a111', 'ver-3', content).subscribe((value) => {
       detail = value;
     });
 
-    const req = httpMock.expectOne(`${environment.apiBaseUrl}/indicators/id-a111/versions/ver-3`);
+    const req = httpMock.expectOne(
+      `${environment.apiBaseUrl}/projects/project-123/indicators/id-a111/versions/ver-3`,
+    );
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ content: '<p>Edited text</p>' });
     req.flush(raw);
@@ -145,15 +147,95 @@ describe('IndicatorApiService read endpoints', () => {
     };
 
     let loaded: LoadedVersion | undefined;
-    api.getVersion('id-a111', 'ver-3').subscribe((value) => {
+    api.getVersion('project-123', 'id-a111', 'ver-3').subscribe((value) => {
       loaded = value;
     });
 
-    const req = httpMock.expectOne(`${environment.apiBaseUrl}/indicators/id-a111/versions/ver-3`);
+    const req = httpMock.expectOne(
+      `${environment.apiBaseUrl}/projects/project-123/indicators/id-a111/versions/ver-3`,
+    );
     expect(req.request.method).toBe('GET');
     req.flush(raw);
 
     expect(loaded?.versionId).toBe('ver-3');
     expect(firstParagraphText(loaded?.content as IndicatorContent)).toBe('Version three text');
+  });
+
+  it('generates an indicator via POST under the project with a null body', () => {
+    const raw: RawIndicatorDetail = {
+      id: 'id-a111',
+      code: 'A.1.1.1',
+      title: 'First',
+      position: 1,
+      status: 'ready',
+      current_version: {
+        id: 'ver-1',
+        version_number: 1,
+        origin: 'generated',
+        created_at: '2026-01-01T00:00:00Z',
+        content: '<p>Generated text</p>',
+      },
+      versions: [
+        {
+          id: 'ver-1',
+          version_number: 1,
+          origin: 'generated',
+          created_at: '2026-01-01T00:00:00Z',
+        },
+      ],
+    };
+
+    let detail: IndicatorDetail | undefined;
+    api.generate('project-123', 'id-a111').subscribe((value) => {
+      detail = value;
+    });
+
+    const req = httpMock.expectOne(
+      `${environment.apiBaseUrl}/projects/project-123/indicators/id-a111/generate`,
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
+    req.flush(raw);
+
+    expect(detail?.currentVersionId).toBe('ver-1');
+    expect(firstParagraphText(detail?.content as IndicatorContent)).toBe('Generated text');
+  });
+
+  it('creates a new version via POST with the serialized HTML content and maps the response', () => {
+    const content = htmlToIndicatorContent('<p>Fresh text</p>');
+    const raw: RawIndicatorDetail = {
+      id: 'id-a111',
+      code: 'A.1.1.1',
+      title: 'First',
+      position: 1,
+      status: 'ready',
+      current_version: {
+        id: 'ver-4',
+        version_number: 4,
+        origin: 'edited',
+        created_at: '2026-03-03T00:00:00Z',
+        content: '<p>Fresh text</p>',
+      },
+      versions: [
+        { id: 'ver-3', version_number: 3, origin: 'edited', created_at: '2026-02-02T00:00:00Z' },
+        { id: 'ver-4', version_number: 4, origin: 'edited', created_at: '2026-03-03T00:00:00Z' },
+      ],
+    };
+
+    let detail: IndicatorDetail | undefined;
+    api.createVersion('project-123', 'id-a111', content).subscribe((value) => {
+      detail = value;
+    });
+
+    const req = httpMock.expectOne(
+      `${environment.apiBaseUrl}/projects/project-123/indicators/id-a111/versions`,
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ content: '<p>Fresh text</p>' });
+    req.flush(raw);
+
+    expect(detail?.currentVersionId).toBe('ver-4');
+    expect(detail?.versions.map((version) => version.versionNumber)).toEqual([3, 4]);
+    expect(firstParagraphText(detail?.content as IndicatorContent)).toBe('Fresh text');
   });
 });

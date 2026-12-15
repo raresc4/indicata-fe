@@ -53,26 +53,27 @@ export interface VersionDiff {
 export class IndicatorApiService {
   private readonly http = inject(HttpClient);
   private readonly indicatorsUrl = `${environment.apiBaseUrl}/indicators`;
+  private readonly projectsUrl = `${environment.apiBaseUrl}/projects`;
 
   getProjectIndicators(projectId: string): Observable<readonly IndicatorListItemDto[]> {
-    return this.http.get<readonly IndicatorListItemDto[]>(
-      `${this.indicatorsUrl}/fromProjectId/${projectId}`,
-    );
+    return this.http.get<readonly IndicatorListItemDto[]>(this.projectIndicatorsUrl(projectId));
   }
 
   getTree(projectId: string): Observable<readonly IndicatorDomain[]> {
     return this.getProjectIndicators(projectId).pipe(map(buildIndicatorTree));
   }
 
-  getIndicatorDetail(indicatorId: string): Observable<IndicatorDetail> {
+  getIndicatorDetail(projectId: string, indicatorId: string): Observable<IndicatorDetail> {
     return this.http
-      .get<RawIndicatorDetail>(`${this.indicatorsUrl}/${indicatorId}`)
+      .get<RawIndicatorDetail>(`${this.projectIndicatorsUrl(projectId)}/${indicatorId}`)
       .pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
   }
 
-  getVersion(indicatorId: string, versionId: string): Observable<LoadedVersion> {
+  getVersion(projectId: string, indicatorId: string, versionId: string): Observable<LoadedVersion> {
     return this.http
-      .get<RawIndicatorVersionCurrent>(`${this.indicatorsUrl}/${indicatorId}/versions/${versionId}`)
+      .get<RawIndicatorVersionCurrent>(
+        `${this.projectIndicatorsUrl(projectId)}/${indicatorId}/versions/${versionId}`,
+      )
       .pipe(
         map((raw) => ({
           versionId: raw.id,
@@ -92,19 +93,36 @@ export class IndicatorApiService {
     });
   }
 
-  generate(indicatorId: string): Observable<IndicatorDetail> {
+  generate(projectId: string, indicatorId: string): Observable<IndicatorDetail> {
     return this.http
-      .post<RawIndicatorDetail>(`${this.indicatorsUrl}/${indicatorId}/generate`, null)
+      .post<RawIndicatorDetail>(
+        `${this.projectIndicatorsUrl(projectId)}/${indicatorId}/generate`,
+        null,
+      )
       .pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
   }
 
   saveVersion(
+    projectId: string,
     indicatorId: string,
     versionId: string,
     content: IndicatorContent,
   ): Observable<IndicatorDetail> {
     return this.http
-      .put<RawIndicatorDetail>(`${this.indicatorsUrl}/${indicatorId}/versions/${versionId}`, {
+      .put<RawIndicatorDetail>(
+        `${this.projectIndicatorsUrl(projectId)}/${indicatorId}/versions/${versionId}`,
+        { content: indicatorContentToHtml(content) },
+      )
+      .pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
+  }
+
+  createVersion(
+    projectId: string,
+    indicatorId: string,
+    content: IndicatorContent,
+  ): Observable<IndicatorDetail> {
+    return this.http
+      .post<RawIndicatorDetail>(`${this.projectIndicatorsUrl(projectId)}/${indicatorId}/versions`, {
         content: indicatorContentToHtml(content),
       })
       .pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
@@ -116,6 +134,10 @@ export class IndicatorApiService {
 
   getVersions(code: string): Observable<readonly IndicatorVersion[]> {
     return this.mock(`${this.indicatorsUrl}/${code}/versions`, INDICATOR_A111_VERSIONS);
+  }
+
+  private projectIndicatorsUrl(projectId: string): string {
+    return `${this.projectsUrl}/${projectId}/indicators`;
   }
 
   private endpoint(url: string): string {

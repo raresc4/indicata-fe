@@ -63,6 +63,11 @@ export class IndicatorStateService {
     ),
   );
 
+  readonly projectEmpty$: Observable<boolean> = this.state$.pipe(
+    map((state) => state.treeLoaded && state.tree.length === 0),
+    distinctUntilChanged(),
+  );
+
   readonly selectedSourceId$: Observable<number | null> = this.state$.pipe(
     map((state) => state.selectedSourceId),
     distinctUntilChanged(),
@@ -90,26 +95,30 @@ export class IndicatorStateService {
 
   readonly diff$: Observable<VersionDiff | null> = this.state$.pipe(
     map((state) => {
+      const projectId = this.projectId;
       const indicatorId = state.activeIndicator?.id ?? null;
       const pair = diffPair(state.diffSelection, state.versions);
-      if (indicatorId === null || pair === null) {
+      if (projectId === null || indicatorId === null || pair === null) {
         return null;
       }
-      return { indicatorId, pair };
+      return { projectId, indicatorId, pair };
     }),
     distinctUntilChanged(
       (a, b) =>
         (a === null) === (b === null) &&
-        (a === null || (a.indicatorId === b?.indicatorId && diffPairEquals(a.pair, b.pair))),
+        (a === null ||
+          (a.projectId === b?.projectId &&
+            a.indicatorId === b?.indicatorId &&
+            diffPairEquals(a.pair, b.pair))),
     ),
     switchMap((request) => {
       if (request === null) {
         return of(null);
       }
-      const { indicatorId, pair } = request;
+      const { projectId, indicatorId, pair } = request;
       return forkJoin([
-        this.api.getVersion(indicatorId, pair.fromId),
-        this.api.getVersion(indicatorId, pair.toId),
+        this.api.getVersion(projectId, indicatorId, pair.fromId),
+        this.api.getVersion(projectId, indicatorId, pair.toId),
       ]).pipe(
         map(([from, to]): VersionDiff => ({
           fromVersion: pair.fromVersion,
@@ -135,10 +144,10 @@ export class IndicatorStateService {
       .pipe(
         switchMap((code) => {
           const indicatorId = this.codeToId.get(code);
-          if (indicatorId === undefined) {
+          if (this.projectId === null || indicatorId === undefined) {
             return of(null);
           }
-          return this.api.generate(indicatorId);
+          return this.api.generate(this.projectId, indicatorId);
         }),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -170,17 +179,17 @@ export class IndicatorStateService {
 
   selectIndicator(code: string): void {
     const id = this.codeToId.get(code);
-    if (id === undefined) {
+    if (this.projectId === null || id === undefined) {
       return;
     }
-    this.api.getIndicatorDetail(id).subscribe((detail) => {
+    this.api.getIndicatorDetail(this.projectId, id).subscribe((detail) => {
       this.dispatch({ type: 'loadIndicator', detail });
     });
   }
 
   loadVersion(versionId: string): void {
     const indicatorId = this.snapshot.activeIndicator?.id;
-    if (indicatorId === undefined) {
+    if (this.projectId === null || indicatorId === undefined) {
       return;
     }
     if (this.snapshot.activeVersionId === versionId) {
@@ -193,7 +202,7 @@ export class IndicatorStateService {
       this.dispatch({ type: 'loadCurrentVersion' });
       return;
     }
-    this.api.getVersion(indicatorId, versionId).subscribe({
+    this.api.getVersion(this.projectId, indicatorId, versionId).subscribe({
       next: (loaded: LoadedVersion) =>
         this.dispatch({
           type: 'loadVersionContent',
@@ -268,11 +277,16 @@ export class IndicatorStateService {
     const indicatorId = this.snapshot.activeIndicator?.id;
     const versionId = this.snapshot.activeVersionId;
     const content = this.snapshot.content;
-    if (indicatorId === undefined || versionId === null || content === null) {
+    if (
+      this.projectId === null ||
+      indicatorId === undefined ||
+      versionId === null ||
+      content === null
+    ) {
       return;
     }
     this.dispatch({ type: 'setSaveStatus', status: 'saving' });
-    this.api.saveVersion(indicatorId, versionId, content).subscribe({
+    this.api.saveVersion(this.projectId, indicatorId, versionId, content).subscribe({
       next: (detail) => {
         this.dispatch({ type: 'finishSaveVersion', detail });
         this.dispatch({ type: 'setSaveStatus', status: 'saved' });

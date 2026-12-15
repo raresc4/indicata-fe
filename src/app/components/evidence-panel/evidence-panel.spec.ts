@@ -121,8 +121,11 @@ describe('EvidencePanel', () => {
         },
       ],
     };
-    TestBed.inject(IndicatorApiService).getVersion = (_indicatorId: string, versionId: string) =>
-      of({ versionId, content: loadedContent });
+    TestBed.inject(IndicatorApiService).getVersion = (
+      _projectId: string,
+      _indicatorId: string,
+      versionId: string,
+    ) => of({ versionId, content: loadedContent });
 
     state.setEvidenceTab('versions');
     fixture.detectChanges();
@@ -160,7 +163,11 @@ describe('EvidencePanel', () => {
       'ver-a111-v3': 'shared line\nold line',
       'ver-a111-v4': 'shared line\nnew line',
     };
-    TestBed.inject(IndicatorApiService).getVersion = (_indicatorId: string, versionId: string) =>
+    TestBed.inject(IndicatorApiService).getVersion = (
+      _projectId: string,
+      _indicatorId: string,
+      versionId: string,
+    ) =>
       of({
         versionId,
         content: {

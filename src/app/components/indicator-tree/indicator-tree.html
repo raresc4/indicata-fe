@@ -4,27 +4,31 @@
       Indicators Tree
     </h2>
     @if (progress$ | async; as progress) {
-      <span class="text-on-surface-variant font-mono text-[11px]">
-        <strong class="text-on-surface font-semibold">{{ progress.reviewed }}</strong> of
-        {{ progress.total }} reviewed
-      </span>
+      @if (progress.total > 0) {
+        <span class="text-on-surface-variant font-mono text-[11px]">
+          <strong class="text-on-surface font-semibold">{{ progress.reviewed }}</strong> of
+          {{ progress.total }} reviewed
+        </span>
+      }
     }
   </div>
 
   @if (progress$ | async; as progress) {
-    <div
-      class="bg-surface-container-high h-1.5 w-full overflow-hidden rounded-full"
-      role="progressbar"
-      aria-label="Reviewed indicators"
-      [attr.aria-valuenow]="progress.reviewed"
-      [attr.aria-valuemin]="0"
-      [attr.aria-valuemax]="progress.total"
-    >
+    @if (progress.total > 0) {
       <div
-        class="bg-success h-full rounded-full transition-all duration-300"
-        [style.width.%]="progress.ratio * 100"
-      ></div>
-    </div>
+        class="bg-surface-container-high h-1.5 w-full overflow-hidden rounded-full"
+        role="progressbar"
+        aria-label="Reviewed indicators"
+        [attr.aria-valuenow]="progress.reviewed"
+        [attr.aria-valuemin]="0"
+        [attr.aria-valuemax]="progress.total"
+      >
+        <div
+          class="bg-success h-full rounded-full transition-all duration-300"
+          [style.width.%]="progress.ratio * 100"
+        ></div>
+      </div>
+    }
   }
 
   <div class="flex items-center gap-1.5 pt-1">
@@ -110,16 +114,22 @@
 </div>
 
 <nav class="flex-1 space-y-3 overflow-y-auto p-2" aria-label="Indicators">
-  @for (view of visibleTree$ | async; track view.domain.id) {
-    <app-indicator-tree-domain
-      [domain]="view.domain"
-      [expanded]="view.expanded"
-      [activeCode]="activeCode$ | async"
-      (toggle)="state.toggleDomain($event)"
-      (select)="state.selectIndicator($event)"
-    />
-  } @empty {
-    <p class="text-on-surface-variant px-2 py-6 text-center text-xs">No indicators match.</p>
+  @if (projectEmpty$ | async) {
+    <p class="text-on-surface-variant px-2 py-6 text-center text-xs">
+      This project has no indicators yet. Only the doctorate catalog is available.
+    </p>
+  } @else {
+    @for (view of visibleTree$ | async; track view.domain.id) {
+      <app-indicator-tree-domain
+        [domain]="view.domain"
+        [expanded]="view.expanded"
+        [activeCode]="activeCode$ | async"
+        (toggle)="state.toggleDomain($event)"
+        (select)="state.selectIndicator($event)"
+      />
+    } @empty {
+      <p class="text-on-surface-variant px-2 py-6 text-center text-xs">No indicators match.</p>
+    }
   }
 </nav>
 

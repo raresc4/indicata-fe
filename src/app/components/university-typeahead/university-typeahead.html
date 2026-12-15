@@ -11,7 +11,7 @@
     [attr.aria-describedby]="describedBy()"
     (blur)="onBlur()"
   />
-  <mat-autocomplete #auto [displayWith]="displayWith" (optionSelected)="onOptionSelected($event)">
+  <mat-autocomplete #auto [displayWith]="displayWith">
     @if (hasResults()) {
       @for (university of filtered(); track university.id) {
         <mat-option [value]="university">

@@ -6,10 +6,7 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  MatAutocompleteModule,
-  MatAutocompleteSelectedEvent,
-} from '@angular/material/autocomplete';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { University } from '../../models/university.model';
@@ -39,13 +36,19 @@ export class UniversityTypeahead implements ControlValueAccessor {
     this.invalid() ? this.errorId() : null,
   );
 
-  protected readonly queryControl = new FormControl<string>('', { nonNullable: true });
+  protected readonly queryControl = new FormControl<string | University>('', {
+    nonNullable: true,
+  });
   protected readonly selected = signal<University | null>(null);
   protected readonly query = signal<string>('');
 
-  protected readonly filtered = computed<readonly University[]>(() =>
-    filterUniversities(this.options(), this.query()),
-  );
+  protected readonly filtered = computed<readonly University[]>(() => {
+    const current = this.selected();
+    if (current !== null && this.query() === current.name) {
+      return this.options();
+    }
+    return filterUniversities(this.options(), this.query());
+  });
 
   protected readonly hasResults = computed<boolean>(() => this.filtered().length > 0);
 
@@ -54,24 +57,27 @@ export class UniversityTypeahead implements ControlValueAccessor {
 
   constructor() {
     this.queryControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
-      this.query.set(value);
-      if (this.selected() !== null && value !== this.displayWith(this.selected())) {
-        this.selected.set(null);
-        this.onChange(null);
+      if (typeof value === 'string') {
+        this.query.set(value);
+        const current = this.selected();
+        if (current !== null && value !== current.name) {
+          this.selected.set(null);
+          this.onChange(null);
+        }
+        return;
       }
+      this.selected.set(value);
+      this.query.set(value.name);
+      this.onChange(value);
+      this.onTouched();
     });
   }
 
-  protected displayWith(value: University | null): string {
-    return value === null ? '' : value.name;
-  }
-
-  protected onOptionSelected(event: MatAutocompleteSelectedEvent): void {
-    const university = event.option.value as University;
-    this.selected.set(university);
-    this.query.set(university.name);
-    this.onChange(university);
-    this.onTouched();
+  protected displayWith(value: string | University | null): string {
+    if (value === null) {
+      return '';
+    }
+    return typeof value === 'string' ? value : value.name;
   }
 
   protected onBlur(): void {
@@ -81,7 +87,7 @@ export class UniversityTypeahead implements ControlValueAccessor {
   writeValue(value: University | null): void {
     this.selected.set(value);
     this.query.set(this.displayWith(value));
-    this.queryControl.setValue(this.displayWith(value), { emitEvent: false });
+    this.queryControl.setValue(value ?? '', { emitEvent: false });
   }
 
   registerOnChange(fn: (value: University | null) => void): void {

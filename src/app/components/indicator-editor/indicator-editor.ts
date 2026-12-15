@@ -39,6 +39,7 @@ export class IndicatorEditor {
   private readonly state = inject(IndicatorStateService);
 
   protected readonly saveStatus$ = this.state.saveStatus$;
+  protected readonly projectEmpty$ = this.state.projectEmpty$;
 
   protected readonly view$ = combineLatest([
     this.state.activeIndicator$,

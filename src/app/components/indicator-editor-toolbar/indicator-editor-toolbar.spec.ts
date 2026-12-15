@@ -39,7 +39,7 @@ describe('IndicatorEditorToolbar', () => {
 
   it('renders the current version label when an active version is loaded', () => {
     const api = TestBed.inject(IndicatorApiService);
-    api.getVersion = (_indicatorId: string, versionId: string) =>
+    api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
       of({ versionId, content: { sections: [] } });
     state.loadProjectIndicators('project-1');
     state.selectIndicator('A.1.1.1');

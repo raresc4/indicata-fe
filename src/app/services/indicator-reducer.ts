@@ -11,6 +11,7 @@ import { Indicator, IndicatorTreeStatus } from '../models/indicator.model';
 
 export const INITIAL_INDICATOR_SCREEN_STATE: IndicatorScreenState = Object.freeze({
   tree: [],
+  treeLoaded: false,
   expandedDomainIds: [],
   filterQuery: '',
   filterStatuses: [],
@@ -68,7 +69,7 @@ export function indicatorReducer(
 ): IndicatorScreenState {
   switch (action.type) {
     case 'setTree':
-      return { ...state, tree: action.tree };
+      return { ...state, tree: action.tree, treeLoaded: true };
     case 'loadIndicator':
       return {
         ...state,

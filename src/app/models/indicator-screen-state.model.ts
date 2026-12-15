@@ -10,6 +10,7 @@ export type EvidenceTab = 'sources' | 'versions' | 'diff';
 
 export interface IndicatorScreenState {
   readonly tree: readonly IndicatorDomain[];
+  readonly treeLoaded: boolean;
   readonly expandedDomainIds: readonly string[];
   readonly filterQuery: string;
   readonly filterStatuses: readonly IndicatorTreeStatus[];
