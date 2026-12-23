@@ -1,19 +1,25 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject, forkJoin, of } from 'rxjs';
-import { distinctUntilChanged, map, switchMap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 
 import { IndicatorContent } from '../models/indicator-content.model';
 import {
   EvidenceTab,
+  GenerationFailure,
   IndicatorScreenState,
   SaveStatus,
 } from '../models/indicator-screen-state.model';
 import { IndicatorVersion } from '../models/indicator-version.model';
 import { Indicator, IndicatorTreeStatus } from '../models/indicator.model';
-import { AddSourceRequest, DocumentApiService } from './document-api.service';
 import { buildIndicatorTree, codeToIdMap } from './indicator-api.mapper';
-import { IndicatorApiService, LoadedVersion, VersionDiff } from './indicator-api.service';
+import {
+  IndicatorApiService,
+  IndicatorDetail,
+  LoadedVersion,
+  VersionDiff,
+} from './indicator-api.service';
 import { diffLines } from './indicator-diff';
 import {
   INITIAL_INDICATOR_SCREEN_STATE,
@@ -33,18 +39,19 @@ import {
 @Injectable({ providedIn: 'root' })
 export class IndicatorStateService {
   private readonly api = inject(IndicatorApiService);
-  private readonly documents = inject(DocumentApiService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly generateTrigger = new Subject<string>();
+  private readonly generateTrigger = new Subject<GenerationRequest>();
 
   private codeToId: ReadonlyMap<string, string> = new Map<string, string>();
   private projectId: string | null = null;
+  private readonly projectIdSubject = new BehaviorSubject<string | null>(null);
 
   private readonly subject = new BehaviorSubject<IndicatorScreenState>(
     INITIAL_INDICATOR_SCREEN_STATE,
   );
   readonly state$: Observable<IndicatorScreenState> = this.subject.asObservable();
+  readonly projectId$: Observable<string | null> = this.projectIdSubject.asObservable();
 
   readonly activeIndicator$: Observable<Indicator | null> = this.state$.pipe(
     map((state) => state.activeIndicator),
@@ -142,31 +149,23 @@ export class IndicatorStateService {
   constructor() {
     this.generateTrigger
       .pipe(
-        switchMap((code) => {
-          const indicatorId = this.codeToId.get(code);
-          if (this.projectId === null || indicatorId === undefined) {
-            return of(null);
-          }
-          return this.api.generate(this.projectId, indicatorId);
-        }),
+        switchMap((request) => this.runGeneration(request)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({
-        next: (detail) => {
-          if (detail !== null) {
-            this.dispatch({ type: 'finishGenerating', detail });
-          }
-        },
-        error: () => this.dispatch({ type: 'setSaveStatus', status: 'error' }),
-      });
+      .subscribe((outcome) => this.applyGenerationOutcome(outcome));
   }
 
   get snapshot(): IndicatorScreenState {
     return this.subject.value;
   }
 
+  get currentProjectId(): string | null {
+    return this.projectId;
+  }
+
   loadProjectIndicators(projectId: string): void {
     this.projectId = projectId;
+    this.projectIdSubject.next(projectId);
     this.api.getProjectIndicators(projectId).subscribe((items) => {
       this.codeToId = codeToIdMap(items);
       this.dispatch({ type: 'setTree', tree: buildIndicatorTree(items) });
@@ -207,6 +206,7 @@ export class IndicatorStateService {
         this.dispatch({
           type: 'loadVersionContent',
           content: loaded.content,
+          sources: loaded.sources,
           versionId: loaded.versionId,
         }),
       error: () => this.dispatch({ type: 'setSaveStatus', status: 'error' }),
@@ -249,16 +249,6 @@ export class IndicatorStateService {
     this.dispatch({ type: 'clearDiffVersions' });
   }
 
-  addSource(request: AddSourceRequest): void {
-    const code = this.snapshot.activeIndicator?.code;
-    if (code === undefined) {
-      return;
-    }
-    this.documents.addSource(code, request).subscribe((source) => {
-      this.dispatch({ type: 'addSource', source });
-    });
-  }
-
   applyEdit(patch: IndicatorContent): void {
     this.dispatch({ type: 'applyContent', content: patch });
     this.dispatch({ type: 'setSaveStatus', status: 'dirty' });
@@ -266,11 +256,16 @@ export class IndicatorStateService {
 
   generate(code?: string): void {
     const target = code ?? this.snapshot.activeIndicator?.code;
-    if (target === undefined) {
+    const indicatorId = target === undefined ? undefined : this.codeToId.get(target);
+    if (this.projectId === null || indicatorId === undefined) {
       return;
     }
     this.dispatch({ type: 'startGenerating' });
-    this.generateTrigger.next(target);
+    this.generateTrigger.next({ projectId: this.projectId, indicatorId });
+  }
+
+  dismissGenerationFailure(): void {
+    this.dispatch({ type: 'clearGenerationFailure' });
   }
 
   saveActiveVersion(): void {
@@ -299,6 +294,26 @@ export class IndicatorStateService {
     this.dispatch({ type: 'setSaveStatus', status });
   }
 
+  private runGeneration(request: GenerationRequest): Observable<GenerationOutcome> {
+    return this.api.generate(request.projectId, request.indicatorId).pipe(
+      map((detail): GenerationOutcome => ({ kind: 'done', request, detail })),
+      catchError((error: unknown) =>
+        of<GenerationOutcome>({ kind: 'failed', request, failure: generationFailureFor(error) }),
+      ),
+    );
+  }
+
+  private applyGenerationOutcome(outcome: GenerationOutcome): void {
+    if (this.snapshot.activeIndicator?.id !== outcome.request.indicatorId) {
+      return;
+    }
+    if (outcome.kind === 'done') {
+      this.dispatch({ type: 'finishGenerating', detail: outcome.detail });
+    } else {
+      this.dispatch({ type: 'generateFailed', failure: outcome.failure });
+    }
+  }
+
   private moveTo(direction: 'prev' | 'next'): void {
     const state = this.snapshot;
     const current = state.activeIndicator?.code;
@@ -319,6 +334,31 @@ export class IndicatorStateService {
       this.subject.next(next);
     }
   }
+}
+
+interface GenerationRequest {
+  readonly projectId: string;
+  readonly indicatorId: string;
+}
+
+type GenerationOutcome =
+  | { readonly kind: 'done'; readonly request: GenerationRequest; readonly detail: IndicatorDetail }
+  | {
+      readonly kind: 'failed';
+      readonly request: GenerationRequest;
+      readonly failure: GenerationFailure;
+    };
+
+function generationFailureFor(error: unknown): GenerationFailure {
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 409) {
+      return 'noDocuments';
+    }
+    if (error.status === 502) {
+      return 'providerUnavailable';
+    }
+  }
+  return 'unknown';
 }
 
 function hasDraftContent(content: IndicatorContent | null): boolean {

@@ -19,6 +19,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'project/:projectId/documents',
+    loadComponent: () =>
+      import('./components/documents-page/documents-page').then((m) => m.DocumentsPage),
+  },
+  {
     path: 'project/:projectId/indicators',
     loadComponent: () =>
       import('./components/dashboard-page/dashboard-page').then((m) => m.DashboardPage),

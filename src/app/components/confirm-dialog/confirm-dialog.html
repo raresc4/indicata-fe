@@ -1,0 +1,21 @@
+<h2 mat-dialog-title>{{ data.title }}</h2>
+<mat-dialog-content>
+  <p class="text-on-surface-variant text-sm leading-relaxed">{{ data.message }}</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button
+    type="button"
+    cdkFocusInitial
+    class="text-on-surface bg-surface border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 rounded-md border px-4 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:outline-none"
+    [mat-dialog-close]="false"
+  >
+    Cancel
+  </button>
+  <button
+    type="button"
+    class="bg-error text-on-error hover:bg-error/90 focus-visible:ring-error/50 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:outline-none"
+    [mat-dialog-close]="true"
+  >
+    {{ data.confirmLabel }}
+  </button>
+</mat-dialog-actions>

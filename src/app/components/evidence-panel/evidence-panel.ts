@@ -1,6 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
+import { RouterLink } from '@angular/router';
 import { combineLatest, map } from 'rxjs';
 
 import { EvidenceTab } from '../../models/indicator-screen-state.model';
@@ -20,7 +21,7 @@ const TAB_ORDER: readonly EvidenceTab[] = ['sources', 'versions', 'diff'];
 
 @Component({
   selector: 'app-evidence-panel',
-  imports: [AsyncPipe, MatTabsModule, SourceCard, VersionRow, VersionDiffView],
+  imports: [AsyncPipe, MatTabsModule, RouterLink, SourceCard, VersionRow, VersionDiffView],
   host: {
     class: 'bg-surface border-outline-variant flex h-dvh w-96 shrink-0 flex-col border-l',
   },
@@ -40,6 +41,10 @@ export class EvidencePanel {
   protected readonly diff$ = this.state.diff$;
   protected readonly diffReady$ = this.state.diffPair$.pipe(map((pair) => pair !== null));
 
+  protected readonly documentsLink$ = this.state.projectId$.pipe(
+    map((projectId) => (projectId === null ? null : ['/project', projectId, 'documents'])),
+  );
+
   protected readonly selectedIndex$ = this.state.state$.pipe(
     map((screen) => TAB_ORDER.indexOf(screen.evidenceTab)),
   );
@@ -57,10 +62,6 @@ export class EvidencePanel {
     if (tab !== undefined) {
       this.state.setEvidenceTab(tab);
     }
-  }
-
-  protected onAddDocument(): void {
-    this.state.addSource({ documentTitle: 'Untitled document', provenance: 'Uploaded' });
   }
 
   protected isSelected(versionId: string, selection: readonly string[] | null): boolean {

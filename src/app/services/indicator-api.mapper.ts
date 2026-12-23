@@ -2,7 +2,9 @@ import {
   IndicatorBackendStatus,
   IndicatorDetailDto,
   IndicatorListItemDto,
+  IndicatorSourceDto,
 } from '../models/indicator-api.model';
+import { IndicatorSource, SourceType } from '../models/indicator-source.model';
 import { htmlToIndicatorContent } from './indicator-html';
 import {
   IndicatorCriterion,
@@ -116,6 +118,23 @@ function mapVersion(summary: IndicatorDetailDto['versions'][number]): IndicatorV
   };
 }
 
+const PROVENANCE_BY_SOURCE_TYPE: Record<SourceType, string> = {
+  upload: 'Uploaded PDF',
+  crawl: 'Found on the university website',
+  search: 'Found by web search',
+};
+
+export function mapSources(dtos: readonly IndicatorSourceDto[]): readonly IndicatorSource[] {
+  return dtos.map((dto, index): IndicatorSource => ({
+    ref: index + 1,
+    documentTitle: dto.title,
+    sourceType: dto.sourceType,
+    excerpt: dto.excerpt ?? undefined,
+    provenance: PROVENANCE_BY_SOURCE_TYPE[dto.sourceType],
+    documentId: dto.documentId,
+  }));
+}
+
 export function mapIndicatorDetail(dto: IndicatorDetailDto): IndicatorDetail {
   const indicator: Indicator = {
     id: dto.id,
@@ -127,7 +146,7 @@ export function mapIndicatorDetail(dto: IndicatorDetailDto): IndicatorDetail {
   return {
     indicator,
     content: htmlToIndicatorContent(dto.currentVersion?.content ?? null),
-    sources: [],
+    sources: mapSources(dto.currentVersion?.sources ?? []),
     versions: dto.versions.map(mapVersion),
     currentVersionId: dto.currentVersion?.id ?? null,
     currentVersionContent:

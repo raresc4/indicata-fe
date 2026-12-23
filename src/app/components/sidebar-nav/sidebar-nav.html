@@ -31,7 +31,7 @@
   </div>
 
   <nav aria-label="Main" class="flex-1 space-y-1 overflow-y-auto p-3">
-    @for (item of navItems; track item.id) {
+    @for (item of navItems(); track item.id) {
       @if (item.path) {
         <a
           [routerLink]="item.path"
@@ -198,8 +198,5 @@
     >
       {{ item.badge }}
     </span>
-  }
-  @if (item.attention) {
-    <span class="bg-primary h-2 w-2 shrink-0 rounded-full" aria-hidden="true"></span>
   }
 </ng-template>

@@ -1,5 +1,6 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -27,7 +28,6 @@ const BASE_INDICATOR: Indicator = {
 function loadDetail(state: IndicatorStateService, detail: IndicatorDetail): void {
   const api = TestBed.inject(IndicatorApiService);
   api.getIndicatorDetail = () => of(detail);
-  api.getIndicator = () => of(detail);
   state.selectIndicator(detail.indicator.code);
 }
 
@@ -43,7 +43,7 @@ describe('IndicatorEditor', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [IndicatorEditor],
-      providers: [provideHttpClient(), IndicatorStateService],
+      providers: [provideHttpClient(), provideRouter([]), IndicatorStateService],
     });
     stubIndicatorApi(TestBed.inject(IndicatorApiService));
     state = TestBed.inject(IndicatorStateService);
@@ -199,6 +199,96 @@ describe('IndicatorEditor', () => {
     const results = await axe.run(fixture.nativeElement as HTMLElement, {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
     });
+    expect(results.violations).toEqual([]);
+  });
+});
+
+describe('IndicatorEditor generation failures', () => {
+  let state: IndicatorStateService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [IndicatorEditor],
+      providers: [provideHttpClient(), provideRouter([]), IndicatorStateService],
+    });
+    stubIndicatorApi(TestBed.inject(IndicatorApiService));
+    state = TestBed.inject(IndicatorStateService);
+    state.loadTree('project-1');
+    loadDetail(state, {
+      indicator: { ...BASE_INDICATOR, id: 'id-A.1.1.1', status: 'empty' },
+      content: INDICATOR_CONTENT_EMPTY,
+      sources: [],
+      versions: [],
+      currentVersionId: null,
+      currentVersionContent: null,
+    });
+  });
+
+  function failGeneration(status: number): ReturnType<typeof render> {
+    const fixture = render();
+    TestBed.inject(IndicatorApiService).generate = () =>
+      throwError(() => new HttpErrorResponse({ status }));
+    state.generate();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function alertText(fixture: ReturnType<typeof render>): string {
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+    return (alert?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  it('asks for documents and links to the documents page when none are processed', () => {
+    const fixture = failGeneration(409);
+
+    expect(alertText(fixture)).toContain(
+      'Upload at least one document and wait until it has finished processing before generating.',
+    );
+    const link = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"] a');
+    expect(link?.getAttribute('href')).toBe('/project/project-1/documents');
+    expect(fixture.nativeElement.querySelector('app-indicator-empty-view')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-indicator-generating-view')).toBeNull();
+  });
+
+  it('tells the user to try again when the language model cannot be reached', () => {
+    const fixture = failGeneration(502);
+
+    expect(alertText(fixture)).toContain('the language model could not be reached');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"] a')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-indicator-empty-view')).not.toBeNull();
+  });
+
+  it('shows a generic message for any other failure', () => {
+    const fixture = failGeneration(500);
+
+    expect(alertText(fixture)).toContain("Couldn't generate this indicator.");
+  });
+
+  it('removes the alert when it is dismissed', () => {
+    const fixture = failGeneration(409);
+
+    const dismiss = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[role="alert"] button[aria-label="Dismiss message"]',
+    );
+    dismiss?.click();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('shows no alert before any failure', () => {
+    const fixture = render();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('has no detectable accessibility violations with the alert shown', async () => {
+    const fixture = failGeneration(409);
+
+    const results = await axe.run(fixture.nativeElement as HTMLElement, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+
     expect(results.violations).toEqual([]);
   });
 });

@@ -98,7 +98,7 @@ export class WizardStepReview {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (project: ProjectResponse) => {
-          void this.router.navigate(['/project', project.id, 'indicators']);
+          void this.router.navigate(['/project', project.id, 'documents']);
         },
         error: (error: unknown) => {
           this.creating.set(false);

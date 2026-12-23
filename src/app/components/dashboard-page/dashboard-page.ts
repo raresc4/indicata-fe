@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { filter, map, take } from 'rxjs/operators';
 
+import { DocumentStateService } from '../../services/document-state.service';
 import { IndicatorStateService } from '../../services/indicator-state.service';
 import { EvidencePanel } from '../evidence-panel/evidence-panel';
 import { IndicatorEditor } from '../indicator-editor/indicator-editor';
@@ -18,12 +19,16 @@ import { SidebarNav } from '../sidebar-nav/sidebar-nav';
 export class DashboardPage {
   private readonly state = inject(IndicatorStateService);
   private readonly route = inject(ActivatedRoute);
+  private readonly documents = inject(DocumentStateService);
+
+  protected readonly projectId = this.route.snapshot.paramMap.get('projectId');
 
   constructor() {
-    const projectId = this.route.snapshot.paramMap.get('projectId');
+    const projectId = this.projectId;
     if (projectId === null) {
       return;
     }
+    this.documents.load(projectId);
 
     this.state.state$
       .pipe(

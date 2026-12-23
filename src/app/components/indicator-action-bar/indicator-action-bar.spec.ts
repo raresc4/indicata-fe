@@ -21,7 +21,6 @@ const BASE: Indicator = {
 function select(state: IndicatorStateService, detail: IndicatorDetail): void {
   const api = TestBed.inject(IndicatorApiService);
   api.getIndicatorDetail = () => of(detail);
-  api.getIndicator = () => of(detail);
   state.selectIndicator(detail.indicator.code);
 }
 

@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { IndicatorDetailDto, IndicatorListItemDto } from '../models/indicator-api.model';
+import {
+  IndicatorDetailDto,
+  IndicatorListItemDto,
+  IndicatorSourceDto,
+} from '../models/indicator-api.model';
 import { IndicatorContent } from '../models/indicator-content.model';
 import {
   backendStatusToTreeStatus,
   buildIndicatorTree,
   codeToIdMap,
   mapIndicatorDetail,
+  mapSources,
 } from './indicator-api.mapper';
 
 const LIST: readonly IndicatorListItemDto[] = [
@@ -82,6 +87,7 @@ describe('mapIndicatorDetail', () => {
         origin: 'edited',
         createdAt: '2026-01-01T00:00:00Z',
         content: '<h3>Prezentarea stării de fapt</h3><p>Generated text</p>',
+        sources: [],
       },
       versions: [
         { id: 'ver-1', versionNumber: 1, origin: 'generated', createdAt: '2026-01-01T00:00:00Z' },
@@ -128,5 +134,81 @@ describe('mapIndicatorDetail', () => {
     expect(detail.versions).toEqual([]);
     expect(detail.currentVersionId).toBeNull();
     expect(detail.currentVersionContent).toBeNull();
+  });
+});
+
+describe('mapSources', () => {
+  const dtos: readonly IndicatorSourceDto[] = [
+    {
+      documentId: 'doc-1',
+      title: 'Carta Universității',
+      sourceType: 'upload',
+      sourceUrl: null,
+      excerpt: 'Art. 1 Universitatea este autonomă.',
+    },
+    {
+      documentId: 'doc-2',
+      title: 'Pagina Școlii Doctorale',
+      sourceType: 'crawl',
+      sourceUrl: 'https://upt.ro/doctorat',
+      excerpt: null,
+    },
+    {
+      documentId: 'doc-3',
+      title: 'Raport extern',
+      sourceType: 'search',
+      sourceUrl: null,
+      excerpt: null,
+    },
+  ];
+
+  it('numbers the sources from one in the order received', () => {
+    expect(mapSources(dtos).map((source) => source.ref)).toEqual([1, 2, 3]);
+  });
+
+  it('carries the document id, title and excerpt', () => {
+    const [first, second] = mapSources(dtos);
+
+    expect(first.documentId).toBe('doc-1');
+    expect(first.documentTitle).toBe('Carta Universității');
+    expect(first.excerpt).toBe('Art. 1 Universitatea este autonomă.');
+    expect(second.excerpt).toBeUndefined();
+  });
+
+  it('describes where each source came from', () => {
+    expect(mapSources(dtos).map((source) => source.provenance)).toEqual([
+      'Uploaded PDF',
+      'Found on the university website',
+      'Found by web search',
+    ]);
+  });
+
+  it('has no page, since the backend does not record one', () => {
+    expect(mapSources(dtos).every((source) => source.page === undefined)).toBe(true);
+  });
+
+  it('maps a detail whose current version has sources', () => {
+    const detail = mapIndicatorDetail({
+      id: 'id-a111',
+      code: 'A.1.1.1',
+      title: 'First',
+      position: 1,
+      status: 'ready',
+      currentVersion: {
+        id: 'ver-1',
+        versionNumber: 1,
+        origin: 'generated',
+        createdAt: '2026-01-01T00:00:00Z',
+        content: '<p>Text</p>',
+        sources: dtos,
+      },
+      versions: [],
+    });
+
+    expect(detail.sources.map((source) => source.documentTitle)).toEqual([
+      'Carta Universității',
+      'Pagina Școlii Doctorale',
+      'Raport extern',
+    ]);
   });
 });

@@ -8,6 +8,46 @@
 
     <div class="flex flex-1 flex-col items-center overflow-y-auto">
       <div class="my-6 w-full max-w-[760px] px-4 pb-24">
+        @if (generationFailure$ | async; as failure) {
+          <div
+            role="alert"
+            class="border-error/40 bg-error-container text-on-error-container mb-4 flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+          >
+            <div class="min-w-0 space-y-1.5">
+              <p class="m-0">{{ failureMessage(failure) }}</p>
+              @if (failure === 'noDocuments') {
+                <a
+                  [routerLink]="documentsLink$ | async"
+                  class="focus-visible:ring-error/50 inline-block rounded font-semibold underline focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  Go to documents
+                </a>
+              }
+            </div>
+            <button
+              type="button"
+              class="hover:bg-error/10 focus-visible:ring-error/50 -m-1 flex h-8 w-8 shrink-0 items-center justify-center rounded transition focus-visible:ring-2 focus-visible:outline-none"
+              aria-label="Dismiss message"
+              (click)="onDismissGenerationFailure()"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+        }
+
         @if (view.token !== 'empty' && view.token !== 'generating') {
           <app-indicator-editor-header [code]="indicator.code" [title]="indicator.title" />
         }

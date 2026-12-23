@@ -73,6 +73,7 @@ describe('IndicatorApiService read endpoints', () => {
         origin: 'generated',
         created_at: '2026-01-01T00:00:00Z',
         content: '<p>Backend text</p>',
+        sources: [],
       },
       versions: [
         {
@@ -101,6 +102,52 @@ describe('IndicatorApiService read endpoints', () => {
     expect(detail?.sources).toEqual([]);
   });
 
+  it('maps the sources of the current version into numbered evidence sources', () => {
+    const raw: RawIndicatorDetail = {
+      id: 'id-a111',
+      code: 'A.1.1.1',
+      title: 'First',
+      position: 1,
+      status: 'ready',
+      current_version: {
+        id: 'ver-1',
+        version_number: 1,
+        origin: 'generated',
+        created_at: '2026-01-01T00:00:00Z',
+        content: '<p>Backend text</p>',
+        sources: [
+          {
+            document_id: 'doc-1',
+            title: 'Carta',
+            source_type: 'upload',
+            source_url: null,
+            excerpt: 'Art. 1',
+          },
+        ],
+      },
+      versions: [],
+    };
+
+    let detail: IndicatorDetail | undefined;
+    api.getIndicatorDetail('project-123', 'id-a111').subscribe((value) => {
+      detail = value;
+    });
+    httpMock
+      .expectOne(`${environment.apiBaseUrl}/projects/project-123/indicators/id-a111`)
+      .flush(raw);
+
+    expect(detail?.sources).toEqual([
+      {
+        ref: 1,
+        documentTitle: 'Carta',
+        sourceType: 'upload',
+        excerpt: 'Art. 1',
+        provenance: 'Uploaded PDF',
+        documentId: 'doc-1',
+      },
+    ]);
+  });
+
   it('saves a version via PUT with the serialized HTML content and maps the response', () => {
     const content = htmlToIndicatorContent('<p>Edited text</p>');
     const raw: RawIndicatorDetail = {
@@ -115,6 +162,7 @@ describe('IndicatorApiService read endpoints', () => {
         origin: 'edited',
         created_at: '2026-02-02T00:00:00Z',
         content: '<p>Edited text</p>',
+        sources: [],
       },
       versions: [
         { id: 'ver-3', version_number: 3, origin: 'edited', created_at: '2026-02-02T00:00:00Z' },
@@ -144,6 +192,7 @@ describe('IndicatorApiService read endpoints', () => {
       origin: 'edited',
       created_at: '2026-02-02T00:00:00Z',
       content: '<p>Version three text</p>',
+      sources: [],
     };
 
     let loaded: LoadedVersion | undefined;
@@ -158,6 +207,7 @@ describe('IndicatorApiService read endpoints', () => {
     req.flush(raw);
 
     expect(loaded?.versionId).toBe('ver-3');
+    expect(loaded?.sources).toEqual([]);
     expect(firstParagraphText(loaded?.content as IndicatorContent)).toBe('Version three text');
   });
 
@@ -174,6 +224,7 @@ describe('IndicatorApiService read endpoints', () => {
         origin: 'generated',
         created_at: '2026-01-01T00:00:00Z',
         content: '<p>Generated text</p>',
+        sources: [],
       },
       versions: [
         {
@@ -215,6 +266,7 @@ describe('IndicatorApiService read endpoints', () => {
         origin: 'edited',
         created_at: '2026-03-03T00:00:00Z',
         content: '<p>Fresh text</p>',
+        sources: [],
       },
       versions: [
         { id: 'ver-3', version_number: 3, origin: 'edited', created_at: '2026-02-02T00:00:00Z' },

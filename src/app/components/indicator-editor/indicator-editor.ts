@@ -1,8 +1,10 @@
 import { AsyncPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { combineLatest, map } from 'rxjs';
+import { Router, RouterLink } from '@angular/router';
+import { combineLatest, distinctUntilChanged, map } from 'rxjs';
 
 import { IndicatorContent } from '../../models/indicator-content.model';
+import { GenerationFailure } from '../../models/indicator-screen-state.model';
 import { Indicator } from '../../models/indicator.model';
 import { IndicatorViewToken } from '../../services/indicator-selectors';
 import { IndicatorStateService } from '../../services/indicator-state.service';
@@ -23,6 +25,7 @@ interface EditorView {
   selector: 'app-indicator-editor',
   imports: [
     AsyncPipe,
+    RouterLink,
     IndicatorEditorToolbar,
     IndicatorEditorHeader,
     IndicatorDraftView,
@@ -37,9 +40,19 @@ interface EditorView {
 })
 export class IndicatorEditor {
   private readonly state = inject(IndicatorStateService);
+  private readonly router = inject(Router);
 
   protected readonly saveStatus$ = this.state.saveStatus$;
   protected readonly projectEmpty$ = this.state.projectEmpty$;
+
+  protected readonly generationFailure$ = this.state.state$.pipe(
+    map((screen) => screen.generationFailure),
+    distinctUntilChanged(),
+  );
+
+  protected readonly documentsLink$ = this.state.projectId$.pipe(
+    map((projectId) => (projectId === null ? null : ['/project', projectId, 'documents'])),
+  );
 
   protected readonly view$ = combineLatest([
     this.state.activeIndicator$,
@@ -62,10 +75,28 @@ export class IndicatorEditor {
   }
 
   protected onUploadSources(): void {
-    this.state.setEvidenceTab('sources');
+    const projectId = this.state.currentProjectId;
+    if (projectId !== null) {
+      void this.router.navigate(['/project', projectId, 'documents']);
+    }
   }
 
   protected onRetrySave(): void {
     this.state.saveActiveVersion();
+  }
+
+  protected onDismissGenerationFailure(): void {
+    this.state.dismissGenerationFailure();
+  }
+
+  protected failureMessage(failure: GenerationFailure): string {
+    switch (failure) {
+      case 'noDocuments':
+        return 'Upload at least one document and wait until it has finished processing before generating.';
+      case 'providerUnavailable':
+        return 'Generation failed because the language model could not be reached. Try again in a moment.';
+      case 'unknown':
+        return "Couldn't generate this indicator. Try again.";
+    }
   }
 }

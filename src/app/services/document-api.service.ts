@@ -1,42 +1,41 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, of } from 'rxjs';
-
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
-import { IndicatorSource } from '../models/indicator-source.model';
-import { INDICATOR_A111_SOURCES } from '../mocks/indicator-a111.mock';
-
-export interface AddSourceRequest {
-  readonly documentTitle: string;
-  readonly provenance: string;
-}
+import { ProjectDocument, RawProjectDocument } from '../models/document.model';
+import { toProjectDocument } from './document-api.mapper';
 
 @Injectable({ providedIn: 'root' })
 export class DocumentApiService {
   private readonly http = inject(HttpClient);
-  private readonly indicatorsUrl = `${environment.apiBaseUrl}/indicators`;
+  private readonly projectsUrl = `${environment.apiBaseUrl}/projects`;
 
-  getSources(code: string): Observable<readonly IndicatorSource[]> {
-    return this.mock(`${this.indicatorsUrl}/${code}/sources`, INDICATOR_A111_SOURCES);
+  list(projectId: string): Observable<readonly ProjectDocument[]> {
+    return this.http
+      .get<readonly RawProjectDocument[]>(this.documentsUrl(projectId))
+      .pipe(map((documents) => documents.map(toProjectDocument)));
   }
 
-  addSource(code: string, request: AddSourceRequest): Observable<IndicatorSource> {
-    const nextRef = INDICATOR_A111_SOURCES.length + 1;
-    return this.mock<IndicatorSource>(`${this.indicatorsUrl}/${code}/sources`, {
-      ref: nextRef,
-      documentTitle: request.documentTitle,
-      sourceType: 'upload',
-      provenance: request.provenance,
-      documentId: `doc-${nextRef}`,
-    });
+  get(projectId: string, documentId: string): Observable<ProjectDocument> {
+    return this.http
+      .get<RawProjectDocument>(`${this.documentsUrl(projectId)}/${documentId}`)
+      .pipe(map(toProjectDocument));
   }
 
-  private endpoint(url: string): string {
-    return url;
+  upload(projectId: string, file: File): Observable<ProjectDocument> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http
+      .post<RawProjectDocument>(this.documentsUrl(projectId), body)
+      .pipe(map(toProjectDocument));
   }
 
-  private mock<T>(url: string, value: T): Observable<T> {
-    this.endpoint(url);
-    return of(value);
+  delete(projectId: string, documentId: string): Observable<void> {
+    return this.http.delete<void>(`${this.documentsUrl(projectId)}/${documentId}`);
+  }
+
+  private documentsUrl(projectId: string): string {
+    return `${this.projectsUrl}/${projectId}/documents`;
   }
 }

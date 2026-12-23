@@ -7,7 +7,9 @@ import { environment } from '../../environments/environment';
 import {
   IndicatorDetailDto,
   IndicatorListItemDto,
+  IndicatorSourceDto,
   RawIndicatorDetail,
+  RawIndicatorSource,
   RawIndicatorVersionCurrent,
 } from '../models/indicator-api.model';
 import { IndicatorContent } from '../models/indicator-content.model';
@@ -15,13 +17,7 @@ import { IndicatorSource } from '../models/indicator-source.model';
 import { IndicatorDomain } from '../models/indicator-tree.model';
 import { IndicatorVersion } from '../models/indicator-version.model';
 import { Indicator } from '../models/indicator.model';
-import {
-  INDICATOR_A111,
-  INDICATOR_A111_CONTENT,
-  INDICATOR_A111_SOURCES,
-  INDICATOR_A111_VERSIONS,
-} from '../mocks/indicator-a111.mock';
-import { buildIndicatorTree, mapIndicatorDetail } from './indicator-api.mapper';
+import { buildIndicatorTree, mapIndicatorDetail, mapSources } from './indicator-api.mapper';
 import { htmlToIndicatorContent, indicatorContentToHtml } from './indicator-html';
 
 export interface IndicatorDetail {
@@ -36,6 +32,7 @@ export interface IndicatorDetail {
 export interface LoadedVersion {
   readonly versionId: string;
   readonly content: IndicatorContent;
+  readonly sources: readonly IndicatorSource[];
 }
 
 export interface VersionDiffSegment {
@@ -75,22 +72,12 @@ export class IndicatorApiService {
         `${this.projectIndicatorsUrl(projectId)}/${indicatorId}/versions/${versionId}`,
       )
       .pipe(
-        map((raw) => ({
+        map((raw): LoadedVersion => ({
           versionId: raw.id,
           content: htmlToIndicatorContent(raw.content),
+          sources: mapSources(raw.sources.map(toSourceDto)),
         })),
       );
-  }
-
-  getIndicator(code: string): Observable<IndicatorDetail> {
-    return this.mock(`${this.indicatorsUrl}/${code}`, {
-      indicator: INDICATOR_A111,
-      content: INDICATOR_A111_CONTENT,
-      sources: INDICATOR_A111_SOURCES,
-      versions: INDICATOR_A111_VERSIONS,
-      currentVersionId: INDICATOR_A111_VERSIONS[0]?.id ?? null,
-      currentVersionContent: INDICATOR_A111_CONTENT,
-    });
   }
 
   generate(projectId: string, indicatorId: string): Observable<IndicatorDetail> {
@@ -132,10 +119,6 @@ export class IndicatorApiService {
     return this.mock(`${this.indicatorsUrl}/${code}/rewrite`, selection);
   }
 
-  getVersions(code: string): Observable<readonly IndicatorVersion[]> {
-    return this.mock(`${this.indicatorsUrl}/${code}/versions`, INDICATOR_A111_VERSIONS);
-  }
-
   private projectIndicatorsUrl(projectId: string): string {
     return `${this.projectsUrl}/${projectId}/indicators`;
   }
@@ -148,6 +131,16 @@ export class IndicatorApiService {
     this.endpoint(url);
     return of(value);
   }
+}
+
+function toSourceDto(raw: RawIndicatorSource): IndicatorSourceDto {
+  return {
+    documentId: raw.document_id,
+    title: raw.title,
+    sourceType: raw.source_type,
+    sourceUrl: raw.source_url,
+    excerpt: raw.excerpt,
+  };
 }
 
 function toIndicatorDetailDto(raw: RawIndicatorDetail): IndicatorDetailDto {
@@ -166,6 +159,7 @@ function toIndicatorDetailDto(raw: RawIndicatorDetail): IndicatorDetailDto {
             origin: raw.current_version.origin,
             createdAt: raw.current_version.created_at,
             content: raw.current_version.content,
+            sources: raw.current_version.sources.map(toSourceDto),
           },
     versions: raw.versions.map((version) => ({
       id: version.id,

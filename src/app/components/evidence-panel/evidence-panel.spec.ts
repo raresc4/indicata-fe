@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { MatTabGroup } from '@angular/material/tabs';
 import axe from 'axe-core';
 import { of } from 'rxjs';
@@ -22,7 +23,7 @@ describe('EvidencePanel', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EvidencePanel],
-      providers: [provideHttpClient(), IndicatorStateService],
+      providers: [provideHttpClient(), provideRouter([]), IndicatorStateService],
     });
     stubIndicatorApi(TestBed.inject(IndicatorApiService));
     state = TestBed.inject(IndicatorStateService);
@@ -63,16 +64,21 @@ describe('EvidencePanel', () => {
     );
   });
 
-  it('appends a source through state when adding a document', () => {
-    const before = state.snapshot.sources.length;
-    const add = Array.from(fixture.nativeElement.querySelectorAll('button')).find((b) =>
-      ((b as HTMLButtonElement).textContent ?? '').includes('Add document'),
-    ) as HTMLButtonElement;
-    add.click();
+  it('links to the documents page of the loaded project', () => {
+    const link = Array.from(fixture.nativeElement.querySelectorAll('a')).find((anchor) =>
+      ((anchor as HTMLAnchorElement).textContent ?? '').includes('Manage documents'),
+    ) as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe('/project/project-1/documents');
+  });
+
+  it('hides the claims count when the content has no citations', () => {
+    state.applyEdit({ sections: [] });
     fixture.detectChanges();
 
-    expect(state.snapshot.sources.length).toBe(before + 1);
-    expect(cards(fixture).length).toBe(before + 1);
+    const text = (fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).toContain('5 sources');
+    expect(text).not.toContain('claims linked');
   });
 
   it('exposes the tabs with tablist/tab roles', () => {
@@ -125,7 +131,20 @@ describe('EvidencePanel', () => {
       _projectId: string,
       _indicatorId: string,
       versionId: string,
-    ) => of({ versionId, content: loadedContent });
+    ) =>
+      of({
+        versionId,
+        content: loadedContent,
+        sources: [
+          {
+            ref: 1,
+            documentTitle: 'Regulament USVT',
+            sourceType: 'upload' as const,
+            provenance: 'Uploaded PDF',
+            documentId: 'doc-regulament',
+          },
+        ],
+      });
 
     state.setEvidenceTab('versions');
     fixture.detectChanges();
@@ -138,6 +157,9 @@ describe('EvidencePanel', () => {
 
     expect(state.snapshot.activeVersionId).toBe(versionId);
     expect(state.snapshot.content).toEqual(loadedContent);
+    expect(state.snapshot.sources.map((source) => source.documentTitle)).toEqual([
+      'Regulament USVT',
+    ]);
 
     const activeButtons = Array.from(
       fixture.nativeElement.querySelectorAll('app-version-row button[aria-pressed="true"]'),
@@ -182,6 +204,7 @@ describe('EvidencePanel', () => {
             },
           ],
         },
+        sources: [],
       });
 
     state.toggleDiffVersion('ver-a111-v3');

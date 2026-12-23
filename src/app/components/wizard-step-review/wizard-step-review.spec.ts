@@ -83,7 +83,7 @@ describe('WizardStepReview create flow', () => {
 
     req.flush({ id: 'x' }, { status: 201, statusText: 'Created' });
 
-    expect(navigateSpy).toHaveBeenCalledWith(['/project', 'x', 'indicators']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/project', 'x', 'documents']);
   });
 
   for (const [status, expected] of [

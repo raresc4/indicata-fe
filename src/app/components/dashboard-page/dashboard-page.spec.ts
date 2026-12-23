@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { INDICATOR_A111_CONTENT } from '../../mocks/indicator-a111.mock';
 import { IndicatorListItemDto } from '../../models/indicator-api.model';
+import { DocumentApiService } from '../../services/document-api.service';
+import { DocumentStateService } from '../../services/document-state.service';
 import { IndicatorApiService, IndicatorDetail } from '../../services/indicator-api.service';
 import { IndicatorStateService } from '../../services/indicator-state.service';
 import { DashboardPage } from './dashboard-page';
@@ -48,9 +50,25 @@ describe('DashboardPage', () => {
     const api = TestBed.inject(IndicatorApiService);
     api.getProjectIndicators = () => of(LIST);
     api.getIndicatorDetail = () => of(DETAIL);
+    TestBed.inject(DocumentApiService).list = () => of([]);
 
     fixture = TestBed.createComponent(DashboardPage);
     fixture.detectChanges();
+  });
+
+  it('loads the documents of the project for the sidebar badge', () => {
+    const documents = TestBed.inject(DocumentStateService);
+
+    expect(documents.snapshot.loaded).toBe(true);
+  });
+
+  it('links the sidebar to the documents and indicators pages of the project', () => {
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a')).map(
+      (anchor) => anchor.getAttribute('href'),
+    );
+
+    expect(hrefs).toContain('/project/project-123/documents');
+    expect(hrefs).toContain('/project/project-123/indicators');
   });
 
   it('composes the four columns of the Indicators screen', () => {
@@ -98,6 +116,7 @@ describe('DashboardPage with an empty project', () => {
     });
 
     const api = TestBed.inject(IndicatorApiService);
+    TestBed.inject(DocumentApiService).list = () => of([]);
     api.getProjectIndicators = () => of([]);
     api.getIndicatorDetail = () => {
       detailCalls += 1;

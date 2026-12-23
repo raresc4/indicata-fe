@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { first } from 'rxjs/operators';
@@ -56,7 +56,6 @@ describe('IndicatorStateService generate flow', () => {
     state = TestBed.inject(IndicatorStateService);
     api.getProjectIndicators = () => of(LIST);
     api.getIndicatorDetail = () => of(detailWith('empty', { sections: [] }));
-    api.getIndicator = () => of(detailWith('empty', { sections: [] }));
     state.loadProjectIndicators('project-1');
     state.selectIndicator('A.1.1.1');
   });
@@ -99,12 +98,145 @@ describe('IndicatorStateService generate flow', () => {
     expect(state.snapshot.content).toEqual(INDICATOR_A111_CONTENT);
   });
 
-  it('sets the save status to error when generation fails', () => {
+  it('goes back to the empty view and asks for documents when the server answers 409', () => {
+    api.generate = () => throwError(() => new HttpErrorResponse({ status: 409 }));
+
+    state.generate();
+
+    expect(state.snapshot.generationFailure).toBe('noDocuments');
+    expect(state.snapshot.activeIndicator?.status).toBe('empty');
+    expect(latest(state.viewToken$)).toBe('empty');
+    expect(latest(state.saveStatus$)).toBe('idle');
+  });
+
+  it('marks the indicator failed when the language model cannot be reached', () => {
+    api.generate = () => throwError(() => new HttpErrorResponse({ status: 502 }));
+
+    state.generate();
+
+    expect(state.snapshot.generationFailure).toBe('providerUnavailable');
+    expect(state.snapshot.activeIndicator?.status).toBe('failed');
+    expect(latest(state.viewToken$)).toBe('empty');
+  });
+
+  it('reports an unknown failure for any other error', () => {
     api.generate = () => throwError(() => new Error('provider down'));
 
     state.generate();
 
-    expect(latest(state.saveStatus$)).toBe('error');
+    expect(state.snapshot.generationFailure).toBe('unknown');
+    expect(state.snapshot.activeIndicator?.status).toBe('empty');
+  });
+
+  it('can generate again after a failure', () => {
+    let call = 0;
+    api.generate = () => {
+      call += 1;
+      return call === 1
+        ? throwError(() => new HttpErrorResponse({ status: 502 }))
+        : of(detailWith('ready', INDICATOR_A111_CONTENT));
+    };
+
+    state.generate();
+    state.generate();
+
+    expect(state.snapshot.generationFailure).toBeNull();
+    expect(latest(state.viewToken$)).toBe('draft');
+    expect(state.snapshot.content).toEqual(INDICATOR_A111_CONTENT);
+  });
+
+  it('keeps the existing draft on screen when regenerating fails', () => {
+    api.getIndicatorDetail = () =>
+      of({
+        ...detailWith('ready', INDICATOR_A111_CONTENT),
+        currentVersionId: 'ver-current',
+        currentVersionContent: INDICATOR_A111_CONTENT,
+      });
+    state.selectIndicator('A.1.1.1');
+    api.generate = () => throwError(() => new HttpErrorResponse({ status: 502 }));
+
+    state.generate();
+
+    expect(state.snapshot.content).toEqual(INDICATOR_A111_CONTENT);
+    expect(state.snapshot.activeVersionId).toBe('ver-current');
+    expect(latest(state.viewToken$)).toBe('draft');
+    expect(state.snapshot.generationFailure).toBe('providerUnavailable');
+  });
+
+  it('clears the failure when it is dismissed', () => {
+    api.generate = () => throwError(() => new Error('down'));
+    state.generate();
+
+    state.dismissGenerationFailure();
+
+    expect(state.snapshot.generationFailure).toBeNull();
+  });
+
+  it('clears the failure when another indicator is opened', () => {
+    api.generate = () => throwError(() => new Error('down'));
+    state.generate();
+
+    state.selectIndicator('A.1.1.1');
+
+    expect(state.snapshot.generationFailure).toBeNull();
+  });
+
+  it('does nothing when no indicator can be resolved', () => {
+    const requested: string[] = [];
+    api.generate = (_projectId: string, indicatorId: string) => {
+      requested.push(indicatorId);
+      return of(detailWith('ready', INDICATOR_A111_CONTENT));
+    };
+
+    state.generate('Z.9.9.9');
+
+    expect(requested).toEqual([]);
+    expect(state.snapshot.activeIndicator?.status).toBe('empty');
+    expect(latest(state.viewToken$)).toBe('empty');
+  });
+
+  describe('when another indicator becomes active during generation', () => {
+    const TWO: readonly IndicatorListItemDto[] = [
+      ...LIST,
+      { id: 'ind-other', code: 'A.1.1.2', title: 'Other', position: 2, status: 'empty' },
+    ];
+    const OTHER_DETAIL: IndicatorDetail = {
+      ...detailWith('empty', { sections: [] }),
+      indicator: { ...INDICATOR, id: 'ind-other', code: 'A.1.1.2', title: 'Other' },
+    };
+
+    function startGenerationThenOpenOther(pending: Subject<IndicatorDetail>): void {
+      api.getProjectIndicators = () => of(TWO);
+      api.getIndicatorDetail = (_projectId: string, indicatorId: string) =>
+        of(indicatorId === 'ind-other' ? OTHER_DETAIL : detailWith('empty', { sections: [] }));
+      api.generate = () => pending.asObservable();
+      state.loadProjectIndicators('project-1');
+      state.selectIndicator('A.1.1.1');
+      state.generate();
+      state.selectIndicator('A.1.1.2');
+    }
+
+    it('does not overwrite the screen with the finished indicator', () => {
+      const pending = new Subject<IndicatorDetail>();
+      startGenerationThenOpenOther(pending);
+
+      pending.next(detailWith('ready', INDICATOR_A111_CONTENT));
+      pending.complete();
+
+      expect(state.snapshot.activeIndicator?.code).toBe('A.1.1.2');
+      expect(state.snapshot.content).toEqual({ sections: [] });
+      expect(state.snapshot.versions).toEqual([]);
+    });
+
+    it('does not show the failure of the other indicator', () => {
+      const pending = new Subject<IndicatorDetail>();
+      startGenerationThenOpenOther(pending);
+
+      pending.error(new HttpErrorResponse({ status: 409 }));
+
+      expect(state.snapshot.activeIndicator?.code).toBe('A.1.1.2');
+      expect(state.snapshot.generationFailure).toBeNull();
+    });
   });
 });
 
@@ -125,7 +257,6 @@ describe('IndicatorStateService edit marks dirty', () => {
         currentVersionId: 'ver-current',
         currentVersionContent: INDICATOR_A111_CONTENT,
       });
-    api.getIndicator = () => of(detailWith('ready', INDICATOR_A111_CONTENT));
     state.loadProjectIndicators('project-1');
     state.selectIndicator('A.1.1.1');
   });
@@ -179,14 +310,13 @@ describe('IndicatorStateService save active version', () => {
     state = TestBed.inject(IndicatorStateService);
     api.getProjectIndicators = () => of(LIST);
     api.getIndicatorDetail = () => of(detailWithCurrent(INDICATOR_A111_CONTENT));
-    api.getIndicator = () => of(detailWithCurrent(INDICATOR_A111_CONTENT));
     state.loadProjectIndicators('project-1');
     state.selectIndicator('A.1.1.1');
   });
 
   it('keeps the active older version and its content after saving', () => {
     api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
-      of({ versionId, content: OLDER_CONTENT });
+      of({ versionId, content: OLDER_CONTENT, sources: [] });
     state.loadVersion('ver-older');
 
     const edited: IndicatorContent = {
@@ -329,7 +459,7 @@ describe('IndicatorStateService version loading', () => {
     const requested: Array<readonly [string, string, string]> = [];
     api.getVersion = (projectId: string, indicatorId: string, versionId: string) => {
       requested.push([projectId, indicatorId, versionId]);
-      return of({ versionId, content: OLDER_CONTENT });
+      return of({ versionId, content: OLDER_CONTENT, sources: [] });
     };
 
     state.loadVersion('ver-older');
@@ -341,7 +471,7 @@ describe('IndicatorStateService version loading', () => {
 
   it('clears the active version when a fresh indicator detail loads', () => {
     api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
-      of({ versionId, content: OLDER_CONTENT });
+      of({ versionId, content: OLDER_CONTENT, sources: [] });
     state.loadVersion('ver-older');
     expect(latest(state.activeVersionId$)).toBe('ver-older');
 
@@ -354,7 +484,7 @@ describe('IndicatorStateService version loading', () => {
     let calls = 0;
     api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) => {
       calls += 1;
-      return of({ versionId, content: OLDER_CONTENT });
+      return of({ versionId, content: OLDER_CONTENT, sources: [] });
     };
 
     state.loadVersion('ver-older');
@@ -371,7 +501,7 @@ describe('IndicatorStateService version loading', () => {
     let calls = 0;
     api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) => {
       calls += 1;
-      return of({ versionId, content: OLDER_CONTENT });
+      return of({ versionId, content: OLDER_CONTENT, sources: [] });
     };
     api.getIndicatorDetail = () =>
       of({
@@ -391,7 +521,7 @@ describe('IndicatorStateService version loading', () => {
     let calls = 0;
     api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) => {
       calls += 1;
-      return of({ versionId, content: OLDER_CONTENT });
+      return of({ versionId, content: OLDER_CONTENT, sources: [] });
     };
     api.getIndicatorDetail = () =>
       of({
@@ -411,6 +541,35 @@ describe('IndicatorStateService version loading', () => {
     expect(latest(state.activeVersionId$)).toBe('ver-current');
   });
 
+  it('shows the sources of the viewed version and restores the current ones afterwards', () => {
+    const sourceOf = (title: string): IndicatorSource => ({
+      ref: 1,
+      documentTitle: title,
+      sourceType: 'upload',
+      provenance: 'Uploaded PDF',
+      documentId: `doc-${title}`,
+    });
+    api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
+      of({ versionId, content: OLDER_CONTENT, sources: [sourceOf('Older')] });
+    api.getIndicatorDetail = () =>
+      of({
+        ...detailWith('ready', INDICATOR_A111_CONTENT),
+        sources: [sourceOf('Current')],
+        currentVersionId: 'ver-current',
+        currentVersionContent: INDICATOR_A111_CONTENT,
+      });
+    state.selectIndicator('A.1.1.1');
+    expect(state.snapshot.sources.map((source) => source.documentTitle)).toEqual(['Current']);
+
+    state.selectSource(1);
+    state.loadVersion('ver-older');
+    expect(state.snapshot.sources.map((source) => source.documentTitle)).toEqual(['Older']);
+    expect(state.snapshot.selectedSourceId).toBeNull();
+
+    state.loadVersion('ver-current');
+    expect(state.snapshot.sources.map((source) => source.documentTitle)).toEqual(['Current']);
+  });
+
   it('is a no-op when there is no active indicator', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -422,7 +581,7 @@ describe('IndicatorStateService version loading', () => {
     let called = false;
     freshApi.getVersion = () => {
       called = true;
-      return of({ versionId: 'x', content: { sections: [] } });
+      return of({ versionId: 'x', content: { sections: [] }, sources: [] });
     };
 
     freshState.loadVersion('x');
@@ -483,7 +642,7 @@ describe('IndicatorStateService recovery after failed generation', () => {
   it('renders a selected version as a draft even when the indicator status is failed', () => {
     api.getIndicatorDetail = () => of(detailWith('failed', { sections: [] }));
     api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
-      of({ versionId, content: RECOVERED_CONTENT });
+      of({ versionId, content: RECOVERED_CONTENT, sources: [] });
     state.loadProjectIndicators('project-1');
     state.selectIndicator('A.1.1.1');
     expect(latest(state.viewToken$)).toBe('empty');
@@ -519,7 +678,7 @@ describe('IndicatorStateService project scoping', () => {
     const requested: Array<readonly [string, string, string]> = [];
     api.getVersion = (projectId: string, indicatorId: string, versionId: string) => {
       requested.push([projectId, indicatorId, versionId]);
-      return of({ versionId, content: INDICATOR_A111_CONTENT });
+      return of({ versionId, content: INDICATOR_A111_CONTENT, sources: [] });
     };
     state.loadProjectIndicators('project-9');
     state.selectIndicator('A.1.1.1');

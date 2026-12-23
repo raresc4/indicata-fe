@@ -60,20 +60,6 @@ describe('SourceCard', () => {
     expect(emitted).toHaveBeenCalledWith(1);
   });
 
-  it('emits openDocument with the documentId from the open control', () => {
-    const fixture = create(SOURCE, false);
-    const emitted = vi.fn();
-    fixture.componentInstance.openDocument.subscribe(emitted);
-
-    const buttons = Array.from(
-      fixture.nativeElement.querySelectorAll('button'),
-    ) as HTMLButtonElement[];
-    const open = buttons.find((b) => (b.textContent ?? '').includes('Open document'))!;
-    open.click();
-
-    expect(emitted).toHaveBeenCalledWith('doc-carta-upt');
-  });
-
   it('reflects the selected styling through aria-pressed', () => {
     const fixture = create(SOURCE, true);
     const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;

@@ -62,30 +62,5 @@
     </p>
   }
 
-  <div class="flex items-center justify-between pt-1 text-[10px]">
-    <span class="text-on-surface-variant font-mono">{{ source().provenance }}</span>
-    <button
-      type="button"
-      class="text-primary focus-visible:ring-primary/50 inline-flex items-center gap-1 rounded font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
-      [attr.aria-label]="openLabel()"
-      (click)="emitOpen()"
-    >
-      Open document
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M15 3h6v6" />
-        <path d="M10 14 21 3" />
-        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-      </svg>
-    </button>
-  </div>
+  <p class="text-on-surface-variant m-0 pt-1 font-mono text-[10px]">{{ source().provenance }}</p>
 </div>

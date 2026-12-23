@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { ComponentRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import axe from 'axe-core';
 import { Editor } from '@tiptap/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -168,9 +169,9 @@ describe('IndicatorDraftView', () => {
     expect(remaining).not.toContain(markerText);
   });
 
-  it('activating a missing-document chip opens Upload and switches to the sources tab', async () => {
+  it('activating a missing-document chip opens Upload and goes to the project documents page', async () => {
     state.selectIndicator('A.1.1.1');
-    const setTab = vi.spyOn(state, 'setEvidenceTab');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const { fixture } = render();
     await Promise.resolve();
     fixture.detectChanges();
@@ -186,7 +187,7 @@ describe('IndicatorDraftView', () => {
     const upload = menu?.querySelector<HTMLElement>('[role="menuitem"]');
     expect(upload?.textContent).toContain('Upload');
     upload?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(setTab).toHaveBeenCalledWith('sources');
+    expect(navigate).toHaveBeenCalledWith(['/project', 'project-1', 'documents']);
   });
 
   it('does not re-set editor content for a self-originated edit but does for an external change', async () => {

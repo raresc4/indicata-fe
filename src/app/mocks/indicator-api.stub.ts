@@ -24,5 +24,4 @@ export function stubIndicatorApi(
 ): void {
   api.getProjectIndicators = () => of(INDICATORS_LIST);
   api.getIndicatorDetail = () => of(detail);
-  api.getIndicator = () => of(detail);
 }

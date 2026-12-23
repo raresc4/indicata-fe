@@ -20,7 +20,6 @@ export class SourceCard {
   readonly selected = input<boolean>(false);
 
   readonly select = output<number>();
-  readonly openDocument = output<string>();
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -46,15 +45,7 @@ export class SourceCard {
     () => `Source ${this.source().ref}, ${this.source().documentTitle}`,
   );
 
-  protected readonly openLabel = computed<string>(
-    () => `Open document ${this.source().documentTitle}`,
-  );
-
   protected emitSelect(): void {
     this.select.emit(this.source().ref);
-  }
-
-  protected emitOpen(): void {
-    this.openDocument.emit(this.source().documentId);
   }
 }

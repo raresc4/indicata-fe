@@ -1,6 +1,7 @@
 import { IndicatorContent } from '../models/indicator-content.model';
 import {
   EvidenceTab,
+  GenerationFailure,
   IndicatorScreenState,
   SaveStatus,
 } from '../models/indicator-screen-state.model';
@@ -21,11 +22,14 @@ export const INITIAL_INDICATOR_SCREEN_STATE: IndicatorScreenState = Object.freez
   currentVersionContent: null,
   content: null,
   sources: [],
+  currentVersionSources: [],
   versions: [],
   selectedSourceId: null,
   evidenceTab: 'sources',
   diffSelection: [],
   saveStatus: 'idle',
+  generationFailure: null,
+  generationBackup: null,
 });
 
 export interface IndicatorDetailLoad {
@@ -47,7 +51,6 @@ export type IndicatorAction =
     }
   | { readonly type: 'toggleDomain'; readonly id: string }
   | { readonly type: 'selectSource'; readonly ref: number | null }
-  | { readonly type: 'addSource'; readonly source: IndicatorSource }
   | { readonly type: 'setEvidenceTab'; readonly tab: EvidenceTab }
   | { readonly type: 'toggleDiffVersion'; readonly versionId: string }
   | { readonly type: 'clearDiffVersions' }
@@ -55,11 +58,14 @@ export type IndicatorAction =
   | {
       readonly type: 'loadVersionContent';
       readonly content: IndicatorContent;
+      readonly sources: readonly IndicatorSource[];
       readonly versionId: string;
     }
   | { readonly type: 'loadCurrentVersion' }
   | { readonly type: 'setSaveStatus'; readonly status: SaveStatus }
   | { readonly type: 'startGenerating' }
+  | { readonly type: 'generateFailed'; readonly failure: GenerationFailure }
+  | { readonly type: 'clearGenerationFailure' }
   | { readonly type: 'finishGenerating'; readonly detail: IndicatorDetailLoad }
   | { readonly type: 'finishSaveVersion'; readonly detail: IndicatorDetailLoad };
 
@@ -79,10 +85,13 @@ export function indicatorReducer(
         currentVersionContent: action.detail.currentVersionContent,
         content: action.detail.content,
         sources: action.detail.sources,
+        currentVersionSources: action.detail.sources,
         versions: action.detail.versions,
         selectedSourceId: null,
         diffSelection: [],
         saveStatus: 'idle',
+        generationFailure: null,
+        generationBackup: null,
       };
     case 'setFilter':
       return { ...state, filterQuery: action.query, filterStatuses: action.statuses };
@@ -90,8 +99,6 @@ export function indicatorReducer(
       return { ...state, expandedDomainIds: toggleId(state.expandedDomainIds, action.id) };
     case 'selectSource':
       return { ...state, selectedSourceId: action.ref };
-    case 'addSource':
-      return { ...state, sources: [...state.sources, action.source] };
     case 'setEvidenceTab':
       return { ...state, evidenceTab: action.tab };
     case 'toggleDiffVersion':
@@ -104,13 +111,21 @@ export function indicatorReducer(
     case 'applyContent':
       return { ...state, content: action.content };
     case 'loadVersionContent':
-      return { ...state, content: action.content, activeVersionId: action.versionId };
+      return {
+        ...state,
+        content: action.content,
+        sources: action.sources,
+        selectedSourceId: null,
+        activeVersionId: action.versionId,
+      };
     case 'loadCurrentVersion':
       return state.currentVersionContent === null
         ? state
         : {
             ...state,
             content: state.currentVersionContent,
+            sources: state.currentVersionSources,
+            selectedSourceId: null,
             activeVersionId: state.currentVersionId,
           };
     case 'setSaveStatus':
@@ -125,7 +140,35 @@ export function indicatorReducer(
         activeVersionId: null,
         content: null,
         saveStatus: 'idle',
+        generationFailure: null,
+        generationBackup: {
+          activeIndicator: state.activeIndicator,
+          activeVersionId: state.activeVersionId,
+          content: state.content,
+          saveStatus: state.saveStatus,
+        },
       };
+    case 'generateFailed': {
+      const backup = state.generationBackup;
+      if (backup === null) {
+        return { ...state, generationFailure: action.failure };
+      }
+      const restored = backup.activeIndicator;
+      return {
+        ...state,
+        activeIndicator:
+          restored !== null && action.failure === 'providerUnavailable'
+            ? { ...restored, status: 'failed' }
+            : restored,
+        activeVersionId: backup.activeVersionId,
+        content: backup.content,
+        saveStatus: backup.saveStatus,
+        generationFailure: action.failure,
+        generationBackup: null,
+      };
+    }
+    case 'clearGenerationFailure':
+      return state.generationFailure === null ? state : { ...state, generationFailure: null };
     case 'finishGenerating':
       return {
         ...state,
@@ -135,10 +178,13 @@ export function indicatorReducer(
         currentVersionContent: action.detail.currentVersionContent,
         content: action.detail.content,
         sources: action.detail.sources,
+        currentVersionSources: action.detail.sources,
         versions: action.detail.versions,
         selectedSourceId: null,
         diffSelection: [],
         saveStatus: 'idle',
+        generationFailure: null,
+        generationBackup: null,
       };
     case 'finishSaveVersion':
       return {
@@ -146,7 +192,11 @@ export function indicatorReducer(
         activeIndicator: action.detail.indicator,
         currentVersionId: action.detail.currentVersionId,
         currentVersionContent: action.detail.currentVersionContent,
-        sources: action.detail.sources,
+        currentVersionSources: action.detail.sources,
+        sources:
+          state.activeVersionId === action.detail.currentVersionId
+            ? action.detail.sources
+            : state.sources,
         versions: action.detail.versions,
       };
   }

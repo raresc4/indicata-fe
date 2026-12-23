@@ -15,8 +15,11 @@
           class="border-outline-variant text-on-surface-variant flex items-center justify-between border-b px-4 py-2.5 text-xs"
         >
           <span class="text-on-surface font-medium">
-            <strong class="text-primary font-semibold">{{ summary.sources }}</strong> sources ·
-            <strong class="font-semibold">{{ summary.claims }}</strong> claims linked
+            <strong class="text-primary font-semibold">{{ summary.sources }}</strong>
+            {{ summary.sources === 1 ? 'source' : 'sources' }}
+            @if (summary.claims > 0) {
+              · <strong class="font-semibold">{{ summary.claims }}</strong> claims linked
+            }
           </span>
           @if (summary.unsourced > 0) {
             <span
@@ -43,10 +46,9 @@
       </div>
 
       <div class="border-outline-variant bg-surface-container-low border-t p-3">
-        <button
-          type="button"
+        <a
+          [routerLink]="documentsLink$ | async"
           class="border-outline-variant bg-surface text-on-surface hover:border-primary hover:text-primary focus-visible:ring-primary/50 flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed px-3 py-2 text-xs font-medium transition focus-visible:ring-2 focus-visible:outline-none"
-          (click)="onAddDocument()"
         >
           <svg
             width="14"
@@ -59,12 +61,13 @@
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M8 12h8" />
-            <path d="M12 8v8" />
+            <path
+              d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+            />
+            <path d="M14 2v5a1 1 0 0 0 1 1h5" />
           </svg>
-          Add document / URL link
-        </button>
+          Manage documents
+        </a>
       </div>
     </div>
   </mat-tab>

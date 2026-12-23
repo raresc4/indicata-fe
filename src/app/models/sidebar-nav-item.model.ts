@@ -6,5 +6,4 @@ export interface SidebarNavItem {
   readonly icon: SidebarNavIcon;
   readonly path?: string;
   readonly badge?: number;
-  readonly attention?: boolean;
 }

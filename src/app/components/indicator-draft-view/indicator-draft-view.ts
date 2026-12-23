@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { Editor } from '@tiptap/core';
 import { Subject, debounceTime } from 'rxjs';
 
@@ -48,6 +49,7 @@ function scrollElementIntoView(element: Element): void {
 })
 export class IndicatorDraftView {
   private readonly state = inject(IndicatorStateService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly content = input.required<IndicatorContent>();
@@ -260,9 +262,11 @@ export class IndicatorDraftView {
   }
 
   protected uploadDocument(): void {
-    this.state.setEvidenceTab('sources');
-    this.state.addSource({ documentTitle: 'Untitled document', provenance: 'Uploaded' });
+    const projectId = this.state.currentProjectId;
     this.dismissMarkerMenu();
+    if (projectId !== null) {
+      void this.router.navigate(['/project', projectId, 'documents']);
+    }
   }
 
   private teardown(): void {
