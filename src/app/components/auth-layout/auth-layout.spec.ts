@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import axe from 'axe-core';
 import { AuthLayout } from './auth-layout';
 
 @Component({
@@ -37,6 +38,31 @@ describe('AuthLayout', () => {
     const element = fixture.nativeElement as HTMLElement;
     const logo = element.querySelector<HTMLAnchorElement>('header a');
     expect(logo?.getAttribute('href')).toBe('/login');
+  });
+
+  it('should not render a language switcher', async () => {
+    const fixture = TestBed.createComponent(AuthLayout);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[aria-label="Language"]')).toBeNull();
+    expect(element.querySelectorAll('header button').length).toBe(0);
+  });
+
+  it('should let the footer links wrap on narrow screens', async () => {
+    const fixture = TestBed.createComponent(AuthLayout);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const links = element.querySelector('footer a')?.parentElement;
+    expect(links?.classList.contains('flex-wrap')).toBe(true);
+  });
+
+  it('should have no detectable accessibility violations', async () => {
+    const fixture = TestBed.createComponent(AuthLayoutHost);
+    await fixture.whenStable();
+    const results = await axe.run(fixture.nativeElement as HTMLElement, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
   });
 
   it('should project content inside the card wrapper', async () => {

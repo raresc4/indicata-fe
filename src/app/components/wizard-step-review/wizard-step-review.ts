@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AsyncPipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 
@@ -13,6 +13,7 @@ import { ProjectApiService } from '../../services/project-api.service';
 import { defaultReportName } from '../../services/wizard-reducer';
 import { step3CopyFor } from '../../services/wizard-selectors';
 import { WizardStateService } from '../../services/wizard-state.service';
+import { nonBlankValidator } from '../../services/wizard-validators';
 
 interface ReviewRow {
   readonly label: string;
@@ -39,7 +40,10 @@ export class WizardStepReview {
   protected readonly creating = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly reportName = this.fb.control(defaultReportName(this.state.snapshot));
+  protected readonly reportName = this.fb.control(defaultReportName(this.state.snapshot), [
+    Validators.required,
+    nonBlankValidator,
+  ]);
 
   constructor() {
     this.reportName.valueChanges
@@ -73,9 +77,15 @@ export class WizardStepReview {
     if (this.creating()) {
       return;
     }
+    if (this.reportName.invalid) {
+      this.reportName.markAsTouched();
+      this.errorMessage.set(null);
+      return;
+    }
     const values = this.state.snapshot.values;
     const university = values.university;
     if (university === null) {
+      this.errorMessage.set('Select a university before creating the report.');
       return;
     }
 
@@ -84,7 +94,7 @@ export class WizardStepReview {
       user_id: PLACEHOLDER_USER_ID,
       university_id: university.id,
       faculty: values.faculty,
-      name: values.reportName,
+      name: values.reportName.trim(),
       level: cycleToLevel(values.cycle),
       program_name: values.domain,
       university_url: website.length > 0 ? values.website : null,
@@ -118,8 +128,13 @@ export class WizardStepReview {
         return backendMessage;
       }
       switch (error.status) {
+        case 0:
+          return "Can't reach the server. Check your connection and try again.";
         case 400:
+        case 422:
           return 'Please check the form and try again.';
+        case 403:
+          return 'You are not allowed to create this report.';
         case 404:
           return 'The selected university or user was not found.';
         case 500:

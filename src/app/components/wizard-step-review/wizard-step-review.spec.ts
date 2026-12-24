@@ -88,6 +88,8 @@ describe('WizardStepReview create flow', () => {
 
   for (const [status, expected] of [
     [400, 'Please check the form and try again.'],
+    [422, 'Please check the form and try again.'],
+    [403, 'You are not allowed to create this report.'],
     [404, 'The selected university or user was not found.'],
     [500, 'Something went wrong on the server. Please try again.'],
   ] as const) {
@@ -104,6 +106,30 @@ describe('WizardStepReview create flow', () => {
       expect(navigateSpy).not.toHaveBeenCalled();
     });
   }
+
+  it('does not send the request while the report name is blank', () => {
+    const fixture = TestBed.createComponent(WizardStepReview);
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as ReviewInternals;
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '#report-name',
+    );
+    if (input === null) {
+      throw new Error('Report name input not found');
+    }
+    input.value = '   ';
+    input.dispatchEvent(new Event('input'));
+
+    component.create();
+    fixture.detectChanges();
+
+    httpMock.expectNone(projectsUrl);
+    expect(component.creating()).toBe(false);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Enter a name for the report.',
+    );
+  });
 
   it('prefers the backend error message when present', () => {
     const fixture = TestBed.createComponent(WizardStepReview);

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import axe from 'axe-core';
 import { of } from 'rxjs';
 import { ProjectDocument } from '../../models/document.model';
 import { DocumentApiService } from '../../services/document-api.service';
@@ -52,14 +53,12 @@ describe('SidebarNav', () => {
 
   it('links Documents and Indicators to the pages of the project', () => {
     const { host } = render('project-1');
-
     expect(linkTo(host, 'Documents')?.getAttribute('href')).toBe('/project/project-1/documents');
     expect(linkTo(host, 'Indicators')?.getAttribute('href')).toBe('/project/project-1/indicators');
   });
 
   it('renders Documents and Indicators as buttons while no project is known', () => {
     const { host } = render(null);
-
     expect(linkTo(host, 'Documents')).toBeUndefined();
     expect(linkTo(host, 'Indicators')).toBeUndefined();
   });
@@ -74,7 +73,6 @@ describe('SidebarNav', () => {
 
   it('shows no Documents badge before the documents are known', () => {
     const { host } = render('project-1');
-
     expect(linkTo(host, 'Documents')?.querySelector('span.rounded')).toBeNull();
   });
 
@@ -83,7 +81,6 @@ describe('SidebarNav', () => {
       of([document('a'), document('b'), document('c')]);
     TestBed.inject(DocumentStateService).load('project-1');
     const { host } = render('project-1');
-
     expect(linkTo(host, 'Documents')?.textContent).toContain('3');
   });
 
@@ -97,5 +94,54 @@ describe('SidebarNav', () => {
   it('exposes an accessible overflow menu button', () => {
     const menu = render().host.querySelector('button[aria-label="User menu"]');
     expect(menu).toBeTruthy();
+  });
+
+  it('links the New project button to the wizard', () => {
+    const { host } = render();
+    expect(linkTo(host, 'New project')?.getAttribute('href')).toBe('/new-project');
+  });
+
+  describe('mobile menu', () => {
+    function menuButton(host: HTMLElement): HTMLButtonElement {
+      const button = host.querySelector<HTMLButtonElement>('button[aria-controls="sidebar-panel"]');
+      if (button === null) {
+        throw new Error('Menu button not found');
+      }
+      return button;
+    }
+
+    it('opens with the menu button and closes with Escape', () => {
+      const { host, fixture } = render();
+      expect(menuButton(host).getAttribute('aria-expanded')).toBe('false');
+
+      menuButton(host).click();
+      fixture.detectChanges();
+      expect(menuButton(host).getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelector('div.fixed[aria-hidden="true"]')).toBeTruthy();
+
+      globalThis.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(menuButton(host).getAttribute('aria-expanded')).toBe('false');
+      expect(host.querySelector('div.fixed[aria-hidden="true"]')).toBeNull();
+    });
+
+    it('closes from the close button', () => {
+      const { host, fixture } = render();
+      menuButton(host).click();
+      fixture.detectChanges();
+
+      host.querySelector<HTMLButtonElement>('button[aria-label="Close navigation menu"]')?.click();
+      fixture.detectChanges();
+
+      expect(menuButton(host).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('has no detectable accessibility violations', async () => {
+      const { host } = render('project-1');
+      const results = await axe.run(host, {
+        rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+      });
+      expect(results.violations).toEqual([]);
+    });
   });
 });

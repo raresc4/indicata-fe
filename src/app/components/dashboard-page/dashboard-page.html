@@ -1,10 +1,14 @@
-<div class="bg-background text-on-background flex h-dvh overflow-hidden antialiased">
+<div
+  class="bg-background text-on-background flex h-dvh flex-col overflow-hidden antialiased md:flex-row"
+>
   <app-sidebar-nav [projectId]="projectId" />
-  <app-indicator-tree />
-  <main class="contents">
-    <app-indicator-editor />
-  </main>
-  <aside class="contents" aria-label="Evidence">
-    <app-evidence-panel />
-  </aside>
+  <div class="flex min-h-0 min-w-0 flex-1 overflow-x-auto">
+    <app-indicator-tree />
+    <main class="contents">
+      <app-indicator-editor />
+    </main>
+    <aside class="contents" aria-label="Evidence">
+      <app-evidence-panel />
+    </aside>
+  </div>
 </div>

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
+import axe from 'axe-core';
 import { RegisterPage } from './register-page';
 
 interface RegisterPageInternals {
@@ -134,6 +135,85 @@ describe('RegisterPage', () => {
     const strongFilled = countFilled();
 
     expect(strongFilled).toBeGreaterThan(weakFilled);
+  });
+
+  it('should keep the strength live region in the page before any label appears', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const live = element.querySelector('#password-strength');
+    expect(live?.getAttribute('aria-live')).toBe('polite');
+    expect((live?.textContent ?? '').trim()).toBe('');
+
+    getForm(fixture.componentInstance).controls['password'].setValue('aaa');
+    await fixture.whenStable();
+    expect((element.querySelector('#password-strength')?.textContent ?? '').trim()).not.toBe('');
+    expect(element.querySelector('#password-strength')).toBe(live);
+  });
+
+  it('should describe the password input with its hint and the strength label', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const describedBy = element.querySelector('#password')?.getAttribute('aria-describedby');
+    expect(describedBy).toBe('password-hint password-strength');
+  });
+
+  it('should mark invalid fields with aria-invalid after an invalid submit', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLFormElement>('form')?.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    for (const id of ['fullName', 'email', 'institution', 'password', 'confirmPassword']) {
+      expect(element.querySelector(`#${id}`)?.getAttribute('aria-invalid')).toBe('true');
+    }
+  });
+
+  it('should move focus to the first invalid field on an invalid submit', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLFormElement>('form')?.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(document.activeElement?.id).toBe('fullName');
+  });
+
+  it('should flag the unchecked terms checkbox and focus it when it is the only problem', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    getForm(fixture.componentInstance).setValue({
+      fullName: 'Prof. Elena Dumitrescu',
+      email: 'e.dumitrescu@unibuc.ro',
+      institution: 'Universitatea din București',
+      password: 'correct-horse-battery',
+      confirmPassword: 'correct-horse-battery',
+      terms: false,
+    });
+    element.querySelector<HTMLFormElement>('form')?.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    const checkbox = element.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkbox?.getAttribute('aria-invalid')).toBe('true');
+    expect(checkbox?.getAttribute('aria-describedby')).toBe('terms-error');
+    expect(checkbox?.classList.contains('accent-primary')).toBe(true);
+    expect(document.activeElement).toBe(checkbox);
+  });
+
+  it('should have no detectable accessibility violations before and after an invalid submit', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const options = { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } };
+
+    expect((await axe.run(element, options)).violations).toEqual([]);
+
+    element.querySelector<HTMLFormElement>('form')?.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect((await axe.run(element, options)).violations).toEqual([]);
   });
 
   it('should route the sign-in link to /login', async () => {

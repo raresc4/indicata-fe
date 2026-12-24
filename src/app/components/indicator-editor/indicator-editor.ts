@@ -34,7 +34,7 @@ interface EditorView {
     IndicatorActionBar,
   ],
   host: {
-    class: 'bg-background relative flex min-w-0 flex-1 flex-col',
+    class: 'bg-background relative flex min-w-80 flex-1 flex-col',
   },
   templateUrl: './indicator-editor.html',
 })

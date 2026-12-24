@@ -68,6 +68,7 @@
   <div
     class="bg-surface-container mb-2.5 h-1 w-full overflow-hidden rounded-full"
     role="progressbar"
+    aria-label="Setup progress"
     [attr.aria-valuenow]="activeStep()"
     aria-valuemin="1"
     [attr.aria-valuemax]="totalSteps"
@@ -79,13 +80,10 @@
     ></span>
   </div>
 
-  <nav
-    class="no-scrollbar flex items-center justify-between gap-1 overflow-x-auto"
-    aria-label="Wizard steps"
-  >
+  <nav class="flex items-center justify-between gap-1" aria-label="Wizard steps">
     @for (step of steps; track step.number) {
       <button
-        class="focus-visible:ring-primary/40 flex min-h-11 flex-1 items-center justify-center rounded px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed"
+        class="focus-visible:ring-primary/40 flex min-h-11 flex-1 items-center justify-center rounded-md px-1.5 text-center text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed"
         type="button"
         [disabled]="!isSelectable(step.number)"
         [attr.aria-current]="statusOf(step.number) === 'active' ? 'step' : null"

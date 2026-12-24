@@ -11,7 +11,7 @@
 </header>
 
 <div
-  class="grid grid-cols-1 gap-4 md:grid-cols-3"
+  class="grid grid-cols-1 gap-4 lg:grid-cols-3"
   role="radiogroup"
   aria-label="Selectable study cycles"
 >
@@ -26,16 +26,20 @@
 </div>
 
 <div
-  class="bg-surface-container-low border-outline-variant text-on-surface-variant mt-8 flex items-center gap-2.5 rounded-lg border p-3.5 text-sm"
+  class="bg-surface-container-low border-outline-variant text-on-surface-variant mt-8 flex items-start gap-2.5 rounded-lg border p-3.5 text-sm"
 >
   <span class="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">info</span>
   <span> Indicators and the report structure follow the ARACIS guide for the selected cycle. </span>
 </div>
 
-<div class="border-outline-variant mt-10 flex items-center justify-between border-t pt-6">
-  <span class="text-on-surface-variant text-xs">Step 1 of 4</span>
+<div
+  class="border-outline-variant mt-8 flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:items-center sm:justify-between"
+>
+  <span class="text-on-surface-variant text-center text-xs sm:text-left">
+    Step 1 of {{ totalSteps }}
+  </span>
   <button
-    class="bg-primary text-on-primary hover:bg-primary-container focus-visible:ring-primary/40 flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+    class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 focus-visible:ring-offset-background flex min-h-10 w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:w-auto"
     type="button"
     (click)="goNext()"
   >

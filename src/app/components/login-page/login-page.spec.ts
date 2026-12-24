@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
+import axe from 'axe-core';
 import { LoginPage } from './login-page';
 
 interface LoginPageInternals {
@@ -79,5 +80,49 @@ describe('LoginPage', () => {
     expect(component.form.touched).toBe(true);
     expect(element.querySelector('#email-error')).not.toBeNull();
     expect(element.querySelector('#password-error')).not.toBeNull();
+  });
+
+  it('should move focus to the first invalid field on an invalid submit', async () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLFormElement>('form')?.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(document.activeElement?.id).toBe('email');
+
+    const component = fixture.componentInstance as unknown as LoginPageInternals;
+    component.form.controls['email'].setValue('v.popescu@univ.edu.ro');
+    element.querySelector<HTMLFormElement>('form')?.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(document.activeElement?.id).toBe('password');
+  });
+
+  it('should have no detectable accessibility violations before and after an invalid submit', async () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const options = { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } };
+
+    expect((await axe.run(element, options)).violations).toEqual([]);
+
+    element.querySelector<HTMLFormElement>('form')?.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect((await axe.run(element, options)).violations).toEqual([]);
+  });
+
+  it('should theme the remember-me checkbox and keep the forgot-password link on tokens', async () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const checkbox = element.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkbox?.classList.contains('accent-primary')).toBe(true);
+
+    const forgot = Array.from(element.querySelectorAll('a')).find(
+      (anchor) => anchor.textContent?.trim() === 'Forgot password?',
+    );
+    expect(forgot?.className).not.toContain('primary-container');
   });
 });

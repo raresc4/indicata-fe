@@ -7,6 +7,7 @@
     autocomplete="off"
     [formControl]="queryControl"
     [matAutocomplete]="auto"
+    required
     [attr.aria-invalid]="invalid()"
     [attr.aria-describedby]="describedBy()"
     (blur)="onBlur()"

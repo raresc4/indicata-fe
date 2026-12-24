@@ -1,5 +1,5 @@
 <header class="mb-8">
-  <div class="flex items-center justify-between gap-3">
+  <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
     <h1
       class="font-serif text-on-background text-2xl tracking-tight outline-none sm:text-3xl"
       tabindex="-1"
@@ -12,7 +12,7 @@
       Cycle: {{ cycle() }}
     </span>
   </div>
-  <p class="text-on-surface-variant mt-1.5 text-sm">
+  <p class="text-on-surface-variant mt-2 text-sm leading-relaxed">
     We'll use this for the report cover and to find public documents.
   </p>
 </header>
@@ -35,9 +35,10 @@
       <span class="text-error" aria-hidden="true">*</span>
     </label>
     <input
-      class="bg-surface-container-lowest text-on-background border-outline-variant focus:border-primary focus:ring-primary/20 placeholder:text-on-surface-variant/60 w-full rounded-lg border px-3.5 py-2.5 transition-colors focus:ring-2 focus:outline-none"
+      class="bg-surface-container-lowest text-on-background border-outline-variant focus:border-primary focus:ring-primary/20 aria-invalid:border-error aria-invalid:focus:border-error aria-invalid:focus:ring-error/20 placeholder:text-on-surface-variant/60 w-full rounded-md border px-3.5 py-2.5 text-sm transition-colors focus:ring-2 focus:outline-none"
       id="faculty"
       type="text"
+      required
       formControlName="faculty"
       [attr.aria-invalid]="faculty.touched && faculty.invalid"
       [attr.aria-describedby]="faculty.touched && faculty.invalid ? 'faculty-error' : null"
@@ -63,7 +64,9 @@
       </mat-select>
     </mat-form-field>
     @if (domain.touched && domain.invalid) {
-      <p class="text-error text-xs" id="domain-error">Select a {{ copy().domainLabel }}.</p>
+      <p class="text-error text-xs" id="domain-error">
+        Select a {{ copy().domainLabel.toLowerCase() }}.
+      </p>
     }
   </div>
 
@@ -81,15 +84,13 @@
         </span>
       </span>
       <input
-        class="bg-surface-container-lowest text-on-background border-outline-variant focus:border-primary focus:ring-primary/20 placeholder:text-on-surface-variant/60 w-full rounded-lg border py-2.5 pr-3.5 pl-11 transition-colors focus:ring-2 focus:outline-none"
+        class="bg-surface-container-lowest text-on-background border-outline-variant focus:border-primary focus:ring-primary/20 aria-invalid:border-error aria-invalid:focus:border-error aria-invalid:focus:ring-error/20 placeholder:text-on-surface-variant/60 w-full rounded-md border py-2.5 pr-3.5 pl-11 text-sm transition-colors focus:ring-2 focus:outline-none"
         id="website"
         type="url"
         inputmode="url"
+        autocomplete="url"
         formControlName="website"
         placeholder="https://www.example.ro"
-        [class.border-error]="website.touched && website.invalid"
-        [class.focus:border-error]="website.touched && website.invalid"
-        [class.focus:ring-error/20]="website.touched && website.invalid"
         [attr.aria-invalid]="website.touched && website.invalid"
         [attr.aria-describedby]="
           website.touched && website.invalid ? 'website-error' : 'website-hint'
@@ -105,9 +106,11 @@
     }
   </div>
 
-  <div class="border-outline-variant mt-10 flex items-center justify-between border-t pt-6">
+  <div
+    class="border-outline-variant mt-8 flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:items-center sm:justify-between"
+  >
     <button
-      class="text-on-surface-variant hover:text-on-surface focus-visible:ring-primary/40 flex min-h-11 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:outline-none sm:w-auto"
       type="button"
       (click)="onBack()"
     >
@@ -115,7 +118,7 @@
       <span>Back</span>
     </button>
     <button
-      class="bg-primary text-on-primary hover:bg-primary-container focus-visible:ring-primary/40 flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 focus-visible:ring-offset-background flex min-h-10 w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:w-auto"
       type="submit"
     >
       <span>Continue</span>

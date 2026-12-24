@@ -23,7 +23,7 @@ const TAB_ORDER: readonly EvidenceTab[] = ['sources', 'versions', 'diff'];
   selector: 'app-evidence-panel',
   imports: [AsyncPipe, MatTabsModule, RouterLink, SourceCard, VersionRow, VersionDiffView],
   host: {
-    class: 'bg-surface border-outline-variant flex h-dvh w-96 shrink-0 flex-col border-l',
+    class: 'bg-surface border-outline-variant flex w-96 shrink-0 flex-col border-l',
   },
   templateUrl: './evidence-panel.html',
 })

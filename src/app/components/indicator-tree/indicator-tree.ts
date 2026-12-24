@@ -31,7 +31,7 @@ const LEGEND: readonly { readonly status: IndicatorTreeStatus; readonly label: s
   selector: 'app-indicator-tree',
   imports: [AsyncPipe, ReactiveFormsModule, IndicatorTreeDomain],
   host: {
-    class: 'bg-surface border-outline-variant flex h-dvh w-72 shrink-0 flex-col border-r',
+    class: 'bg-surface border-outline-variant flex w-72 shrink-0 flex-col border-r',
   },
   templateUrl: './indicator-tree.html',
 })

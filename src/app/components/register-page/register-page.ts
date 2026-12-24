@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, Injector } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   type AbstractControl,
@@ -9,8 +9,14 @@ import {
   type ValidationErrors,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { startWith } from 'rxjs';
+import { map, startWith } from 'rxjs';
+import { AuthAltSignIn } from '../auth-alt-sign-in/auth-alt-sign-in';
+import { AuthCardHeader } from '../auth-card-header/auth-card-header';
 import { AuthLayout } from '../auth-layout/auth-layout';
+import { AuthPasswordField } from '../auth-password-field/auth-password-field';
+import { AuthSubmitButton } from '../auth-submit-button/auth-submit-button';
+import { AuthTextField } from '../auth-text-field/auth-text-field';
+import { focusFirstInvalid } from '../../services/focus-first-invalid';
 import {
   PasswordStrengthService,
   type PasswordStrengthResult,
@@ -29,24 +35,40 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-register-page',
-  imports: [ReactiveFormsModule, RouterLink, AuthLayout],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    AuthAltSignIn,
+    AuthCardHeader,
+    AuthLayout,
+    AuthPasswordField,
+    AuthSubmitButton,
+    AuthTextField,
+  ],
   templateUrl: './register-page.html',
   styleUrl: './register-page.scss',
 })
 export class RegisterPage {
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly passwordStrength = inject(PasswordStrengthService);
 
-  protected readonly passwordVisible = signal(false);
-  protected readonly confirmPasswordVisible = signal(false);
+  protected readonly fullNameErrors = { required: 'Enter your full name.' };
 
-  protected readonly passwordInputType = computed(() =>
-    this.passwordVisible() ? 'text' : 'password',
-  );
+  protected readonly emailErrors = {
+    required: 'Enter your institutional email.',
+    email: 'Enter a valid email address.',
+  };
 
-  protected readonly confirmPasswordInputType = computed(() =>
-    this.confirmPasswordVisible() ? 'text' : 'password',
-  );
+  protected readonly institutionErrors = { required: 'Enter your university or institution.' };
+
+  protected readonly passwordErrors = {
+    required: 'Enter a password.',
+    minlength: 'Use at least 8 characters.',
+  };
+
+  protected readonly confirmPasswordErrors = { required: 'Confirm your password.' };
 
   protected readonly form = this.fb.group(
     {
@@ -58,6 +80,11 @@ export class RegisterPage {
       terms: [false, [Validators.requiredTrue]],
     },
     { validators: passwordsMatch },
+  );
+
+  protected readonly passwordMismatch = toSignal(
+    this.form.statusChanges.pipe(map(() => this.form.hasError('passwordMismatch'))),
+    { initialValue: false },
   );
 
   protected readonly strength = toSignal(
@@ -98,17 +125,10 @@ export class RegisterPage {
     return this.form.controls.terms;
   }
 
-  protected togglePasswordVisibility(): void {
-    this.passwordVisible.update((visible) => !visible);
-  }
-
-  protected toggleConfirmPasswordVisibility(): void {
-    this.confirmPasswordVisible.update((visible) => !visible);
-  }
-
   protected onSubmit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
   }

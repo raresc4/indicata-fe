@@ -1,20 +1,57 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter } from 'rxjs';
 import { SidebarNavItem } from '../../models/sidebar-nav-item.model';
 import { DocumentStateService } from '../../services/document-state.service';
 
+const DESKTOP_MIN_WIDTH = 768;
+
 @Component({
   selector: 'app-sidebar-nav',
-  imports: [RouterLink, RouterLinkActive, NgTemplateOutlet],
+  imports: [RouterLink, RouterLinkActive, NgTemplateOutlet, CdkTrapFocus],
   host: {
-    class: 'bg-surface border-outline-variant flex h-dvh w-60 shrink-0 flex-col border-r',
+    class: 'bg-surface border-outline-variant flex shrink-0 flex-col md:h-dvh md:w-60 md:border-r',
+    '(document:keydown.escape)': 'closeMenu()',
+    '(window:resize)': 'onResize($event)',
   },
   templateUrl: './sidebar-nav.html',
 })
 export class SidebarNav {
   readonly projectId = input<string | null>(null);
+
+  protected readonly menuOpen = signal(false);
+  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+
+  constructor() {
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.menuOpen.set(false));
+  }
+
+  protected openMenu(): void {
+    this.menuOpen.set(true);
+  }
+
+  protected closeMenu(): void {
+    if (!this.menuOpen()) {
+      return;
+    }
+    this.menuOpen.set(false);
+    this.menuButton()?.nativeElement.focus();
+  }
+
+  protected onResize(event: UIEvent): void {
+    const target = event.target as Window;
+    if (target.innerWidth >= DESKTOP_MIN_WIDTH) {
+      this.menuOpen.set(false);
+    }
+  }
 
   private readonly documentState = toSignal(inject(DocumentStateService).state$, {
     requireSync: true,

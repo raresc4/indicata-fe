@@ -4,6 +4,7 @@ import { Cycle } from '../../models/cycle.model';
 import { CYCLE_OPTIONS } from '../../mocks/cycle-options.mock';
 import { WizardStateService } from '../../services/wizard-state.service';
 import { SelectableCycleCard } from '../selectable-cycle-card/selectable-cycle-card';
+import { WIZARD_STEPS } from '../wizard-stepper/wizard-stepper';
 
 @Component({
   selector: 'app-wizard-step-cycle',
@@ -17,6 +18,7 @@ export class WizardStepCycle {
   private readonly state = inject(WizardStateService);
 
   protected readonly cycles = CYCLE_OPTIONS;
+  protected readonly totalSteps = WIZARD_STEPS.length;
   readonly selected = input.required<Cycle>();
 
   private readonly cards = viewChildren(SelectableCycleCard, { read: ElementRef });

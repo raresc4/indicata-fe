@@ -1,0 +1,34 @@
+<div class="space-y-1.5">
+  <label class="text-on-surface-variant block text-xs font-medium" [for]="inputId()">
+    {{ label() }}
+  </label>
+  <div class="relative">
+    <input
+      class="bg-surface-container-lowest text-on-background border-outline-variant focus:border-primary focus:ring-primary/20 aria-invalid:border-error aria-invalid:focus:border-error aria-invalid:focus:ring-error/20 placeholder:text-on-surface-variant/80 w-full rounded-md border transition-colors focus:ring-2 focus:outline-none"
+      [class]="reserveTrailing() ? 'py-2.5 pr-11 pl-3.5' : 'px-3.5 py-2.5'"
+      [id]="inputId()"
+      [type]="type()"
+      [formControl]="control()"
+      [attr.autocomplete]="autocomplete()"
+      [attr.autocapitalize]="autocapitalize()"
+      [attr.spellcheck]="spellcheck()"
+      [attr.placeholder]="placeholder() || null"
+      [attr.aria-invalid]="invalid() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
+    />
+    <ng-content select="[fieldTrailing]" />
+  </div>
+  <ng-content />
+  @if (errorMessage() !== null || hint() !== null) {
+    <div class="flex items-start justify-between gap-3">
+      @if (errorMessage(); as message) {
+        <p class="text-error min-w-0 text-xs" [id]="inputId() + '-error'">{{ message }}</p>
+      } @else {
+        <p class="text-on-surface-variant min-w-0 text-xs" [id]="inputId() + '-hint'">
+          {{ hint() }}
+        </p>
+      }
+      <ng-content select="[fieldAside]" />
+    </div>
+  }
+</div>

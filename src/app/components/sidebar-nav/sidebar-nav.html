@@ -1,9 +1,110 @@
-<div class="flex min-h-0 flex-1 flex-col">
-  <div class="border-outline-variant flex h-14 shrink-0 items-center border-b px-5">
-    <div class="flex items-center gap-2.5">
-      <span
-        class="bg-primary text-on-primary flex h-7 w-7 items-center justify-center rounded-md"
-        aria-hidden="true"
+<div class="border-outline-variant flex h-14 shrink-0 items-center gap-3 border-b px-3 md:hidden">
+  <button
+    type="button"
+    #menuButton
+    aria-controls="sidebar-panel"
+    aria-label="Open navigation menu"
+    [attr.aria-expanded]="menuOpen()"
+    class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex h-10 w-10 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:outline-none"
+    (click)="openMenu()"
+  >
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 6h16" />
+      <path d="M4 12h16" />
+      <path d="M4 18h16" />
+    </svg>
+  </button>
+  <span class="font-serif text-on-surface text-lg font-bold tracking-tight">Indicata</span>
+</div>
+
+@if (menuOpen()) {
+  <div
+    class="bg-on-surface/40 fixed inset-0 z-40 md:hidden"
+    aria-hidden="true"
+    (click)="closeMenu()"
+  ></div>
+}
+
+<div
+  id="sidebar-panel"
+  class="bg-surface border-outline-variant fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r transition-[translate,visibility] duration-200 motion-reduce:transition-none md:static md:z-auto md:w-auto md:max-w-none md:min-h-0 md:flex-1 md:translate-x-0 md:border-r-0"
+  [class.max-md:-translate-x-full]="!menuOpen()"
+  [class.max-md:invisible]="!menuOpen()"
+  [cdkTrapFocus]="menuOpen()"
+  [cdkTrapFocusAutoCapture]="true"
+>
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div
+      class="border-outline-variant flex h-14 shrink-0 items-center justify-between border-b px-5"
+    >
+      <div class="flex items-center gap-2.5">
+        <span
+          class="bg-primary text-on-primary flex h-7 w-7 items-center justify-center rounded-md"
+          aria-hidden="true"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344" />
+            <path d="m9 11 3 3L22 4" />
+          </svg>
+        </span>
+        <span class="flex flex-col leading-none">
+          <span class="font-serif text-on-surface text-lg font-bold tracking-tight">Indicata</span>
+          <span
+            class="text-on-surface-variant mt-0.5 text-[10px] font-medium tracking-wider uppercase"
+          >
+            ARACIS QA
+          </span>
+        </span>
+      </div>
+      <button
+        type="button"
+        aria-label="Close navigation menu"
+        class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 -mr-2 flex h-10 w-10 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:outline-none md:hidden"
+        (click)="closeMenu()"
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="shrink-0 px-3 pt-3">
+      <a
+        routerLink="/new-project"
+        routerLinkActive="ring-2 ring-primary/40"
+        #newProjectActive="routerLinkActive"
+        [attr.aria-current]="newProjectActive.isActive ? 'page' : null"
+        class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 focus-visible:ring-offset-surface flex min-h-10 w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
       >
         <svg
           width="16"
@@ -14,88 +115,84 @@
           stroke-width="2.5"
           stroke-linecap="round"
           stroke-linejoin="round"
+          aria-hidden="true"
         >
-          <path d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344" />
-          <path d="m9 11 3 3L22 4" />
+          <path d="M12 5v14" />
+          <path d="M5 12h14" />
         </svg>
-      </span>
-      <span class="flex flex-col leading-none">
-        <span class="font-serif text-on-surface text-lg font-bold tracking-tight">Indicata</span>
-        <span
-          class="text-on-surface-variant mt-0.5 text-[10px] font-medium tracking-wider uppercase"
-        >
-          ARACIS QA
-        </span>
-      </span>
+        New project
+      </a>
     </div>
+
+    <nav aria-label="Main" class="flex-1 space-y-1 overflow-y-auto p-3">
+      @for (item of navItems(); track item.id) {
+        @if (item.path) {
+          <a
+            [routerLink]="item.path"
+            routerLinkActive="bg-primary-container text-on-primary-container font-semibold"
+            [routerLinkActiveOptions]="{ exact: false }"
+            #active="routerLinkActive"
+            [attr.aria-current]="active.isActive ? 'page' : null"
+            class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex items-center gap-3 rounded-md px-3 py-2 text-xs font-medium transition focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <ng-container
+              [ngTemplateOutlet]="itemBody"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
+          </a>
+        } @else {
+          <button
+            type="button"
+            class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-xs font-medium transition focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <ng-container
+              [ngTemplateOutlet]="itemBody"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
+          </button>
+        }
+      }
+    </nav>
   </div>
 
-  <nav aria-label="Main" class="flex-1 space-y-1 overflow-y-auto p-3">
-    @for (item of navItems(); track item.id) {
-      @if (item.path) {
-        <a
-          [routerLink]="item.path"
-          routerLinkActive="bg-primary-container text-on-primary-container font-semibold"
-          [routerLinkActiveOptions]="{ exact: false }"
-          #active="routerLinkActive"
-          [attr.aria-current]="active.isActive ? 'page' : null"
-          class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex items-center gap-3 rounded-md px-3 py-2 text-xs font-medium transition focus-visible:ring-2 focus-visible:outline-none"
-        >
-          <ng-container
-            [ngTemplateOutlet]="itemBody"
-            [ngTemplateOutletContext]="{ $implicit: item }"
-          />
-        </a>
-      } @else {
-        <button
-          type="button"
-          class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-xs font-medium transition focus-visible:ring-2 focus-visible:outline-none"
-        >
-          <ng-container
-            [ngTemplateOutlet]="itemBody"
-            [ngTemplateOutletContext]="{ $implicit: item }"
-          />
-        </button>
-      }
-    }
-  </nav>
-</div>
-
-<div class="border-outline-variant shrink-0 border-t p-3">
-  <div
-    class="hover:bg-surface-container flex items-center gap-2.5 rounded-md px-2 py-1.5 transition"
-  >
-    <span
-      class="bg-primary-container text-on-primary-container flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-serif text-xs font-bold"
-      aria-hidden="true"
+  <div class="border-outline-variant shrink-0 border-t p-3">
+    <div
+      class="hover:bg-surface-container flex items-center gap-2.5 rounded-md px-2 py-1.5 transition"
     >
-      {{ initials() }}
-    </span>
-    <span class="min-w-0 flex-1 leading-tight">
-      <span class="text-on-surface block truncate text-xs font-semibold">{{ userName }}</span>
-      <span class="text-on-surface-variant mt-0.5 block truncate text-[10px]">{{ userRole }}</span>
-    </span>
-    <button
-      type="button"
-      aria-label="User menu"
-      class="text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface focus-visible:ring-primary/50 flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:outline-none"
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
+      <span
+        class="bg-primary-container text-on-primary-container flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-serif text-xs font-bold"
         aria-hidden="true"
       >
-        <circle cx="12" cy="12" r="1" />
-        <circle cx="12" cy="5" r="1" />
-        <circle cx="12" cy="19" r="1" />
-      </svg>
-    </button>
+        {{ initials() }}
+      </span>
+      <span class="min-w-0 flex-1 leading-tight">
+        <span class="text-on-surface block truncate text-xs font-semibold">{{ userName }}</span>
+        <span class="text-on-surface-variant mt-0.5 block truncate text-[10px]">{{
+          userRole
+        }}</span>
+      </span>
+      <button
+        type="button"
+        aria-label="User menu"
+        class="text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface focus-visible:ring-primary/50 flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="1" />
+          <circle cx="12" cy="5" r="1" />
+          <circle cx="12" cy="19" r="1" />
+        </svg>
+      </button>
+    </div>
   </div>
 </div>
 

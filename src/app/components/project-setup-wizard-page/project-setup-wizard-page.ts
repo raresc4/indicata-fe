@@ -8,6 +8,7 @@ import {
   WizardView,
 } from '../../models/wizard-state.model';
 import { WizardStateService } from '../../services/wizard-state.service';
+import { SidebarNav } from '../sidebar-nav/sidebar-nav';
 import { WizardErrorBanner } from '../wizard-error-banner/wizard-error-banner';
 import { WizardStepper } from '../wizard-stepper/wizard-stepper';
 import { WizardStepCycle } from '../wizard-step-cycle/wizard-step-cycle';
@@ -19,6 +20,7 @@ import { WizardSuccessView } from '../wizard-success-view/wizard-success-view';
   selector: 'app-project-setup-wizard-page',
   imports: [
     AsyncPipe,
+    SidebarNav,
     WizardStepper,
     WizardErrorBanner,
     WizardStepCycle,
@@ -40,6 +42,8 @@ export class ProjectSetupWizardPage {
   private previousError: WizardValidationError | null = null;
 
   constructor() {
+    this.state.reset();
+
     afterRenderEffect(() => {
       const current = this.vm();
       if (!current) {
