@@ -3,7 +3,12 @@ import { Routes } from '@angular/router';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'login', pathMatch: 'full' },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('./components/projects-page/projects-page').then((m) => m.ProjectsPage),
+  },
   {
     path: 'login',
     loadComponent: () => import('./components/login-page/login-page').then((m) => m.LoginPage),
@@ -31,5 +36,5 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./components/dashboard-page/dashboard-page').then((m) => m.DashboardPage),
   },
-  { path: '**', redirectTo: 'login' },
+  { path: '**', redirectTo: '' },
 ];

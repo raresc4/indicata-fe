@@ -1,0 +1,145 @@
+<article
+  class="bg-surface-container-lowest border-outline-variant hover:border-outline relative flex w-full flex-col rounded-xl border p-5 transition"
+  [class.opacity-60]="deleting()"
+  [attr.aria-busy]="deleting() ? 'true' : null"
+>
+  <div class="flex items-start gap-1.5">
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <span
+        class="border-outline-variant bg-surface-container text-on-surface-variant rounded border px-2 py-0.5 text-xs font-medium"
+      >
+        {{ levelLabel() }}
+      </span>
+      <span
+        class="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium {{
+          status().chip
+        }}"
+      >
+        @switch (status().icon) {
+          @case ('check') {
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          }
+          @case ('progress') {
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          }
+          @default {
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="8" />
+            </svg>
+          }
+        }
+        {{ status().label }}
+      </span>
+    </div>
+
+    <button
+      type="button"
+      [matMenuTriggerFor]="actions"
+      [disabled]="deleting()"
+      [attr.aria-label]="'Actions for ' + project().name"
+      class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 relative z-10 -mt-1 -mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="12" cy="5" r="1" />
+        <circle cx="12" cy="19" r="1" />
+      </svg>
+    </button>
+    <mat-menu #actions="matMenu">
+      <a mat-menu-item [routerLink]="documentsLink()">Documents</a>
+      <a mat-menu-item [routerLink]="indicatorsLink()">Indicators</a>
+      <button type="button" mat-menu-item [disabled]="deleting()" (click)="requestDelete()">
+        Delete project
+      </button>
+    </mat-menu>
+  </div>
+
+  <h3 class="font-serif text-on-surface m-0 mt-3 text-lg leading-snug break-words">
+    <a
+      [routerLink]="link()"
+      class="focus-visible:after:ring-primary/60 hover:text-primary rounded-xl transition after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2"
+    >
+      {{ project().name }}
+    </a>
+  </h3>
+
+  <p class="text-on-surface-variant m-0 mt-1 text-xs leading-relaxed">
+    {{ project().universityAcronym }} · {{ project().universityName }}
+  </p>
+  <p class="text-on-surface-variant m-0 text-xs leading-relaxed">
+    {{ project().faculty }} · {{ project().programName }}
+  </p>
+
+  <div class="bg-surface-container-low border-outline-variant mt-4 mb-4 rounded-lg border p-3">
+    <app-project-progress [counts]="project().indicatorCounts" />
+  </div>
+
+  <div
+    class="border-outline-variant text-on-surface-variant mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t pt-3 text-xs"
+  >
+    <p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+      @if (project().documentCounts.total === 0) {
+        <span>No documents yet</span>
+      } @else {
+        <span>
+          {{ project().documentCounts.total }}
+          {{ project().documentCounts.total === 1 ? 'document' : 'documents' }}
+        </span>
+        @if (project().documentCounts.pending > 0) {
+          <span>{{ project().documentCounts.pending }} processing</span>
+        }
+        @if (project().documentCounts.failed > 0) {
+          <span class="text-error font-medium"> {{ project().documentCounts.failed }} failed </span>
+        }
+      }
+    </p>
+    <time
+      [attr.datetime]="project().lastActivityAt"
+      [attr.title]="project().lastActivityAt | date: 'medium'"
+    >
+      Active {{ project().lastActivityAt | relativeTime }}
+    </time>
+  </div>
+</article>

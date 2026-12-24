@@ -1,0 +1,145 @@
+<div
+  class="bg-background text-on-background flex h-dvh flex-col overflow-hidden antialiased md:flex-row"
+>
+  <app-sidebar-nav />
+
+  <main class="min-w-0 flex-1 overflow-y-auto">
+    @if (vm$ | async; as vm) {
+      <div class="mx-auto w-full max-w-5xl px-5 py-10 sm:px-10">
+        <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div class="min-w-0 flex-1 basis-80">
+            <h1 class="font-serif text-on-background text-3xl tracking-tight">Projects</h1>
+            <p class="text-on-surface-variant mt-2 max-w-xl text-sm leading-relaxed">
+              Your evaluation reports, indicator by indicator. Open one to keep working on it.
+            </p>
+          </div>
+
+          <a
+            routerLink="/new-project"
+            class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 focus-visible:ring-offset-background inline-flex min-h-10 items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+            New project
+          </a>
+        </header>
+
+        @for (failure of vm.state.failures; track failure.key) {
+          <div
+            role="alert"
+            class="border-error/40 bg-error-container text-on-error-container mt-6 flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+          >
+            <p class="m-0 min-w-0 break-words">
+              <strong class="font-semibold">{{ failure.projectName }}</strong
+              >: {{ failure.message }}
+            </p>
+            <button
+              type="button"
+              class="hover:bg-error/10 focus-visible:ring-error/50 -m-1 flex h-8 w-8 shrink-0 items-center justify-center rounded transition focus-visible:ring-2 focus-visible:outline-none"
+              [attr.aria-label]="'Dismiss message about ' + failure.projectName"
+              (click)="dismissFailure(failure.key)"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+        }
+
+        <section class="mt-8" aria-labelledby="projects-heading">
+          <h2 id="projects-heading" class="sr-only">Your projects</h2>
+
+          @if (vm.isLoading) {
+            <p role="status" class="text-on-surface-variant py-6 text-sm">Loading projects…</p>
+          } @else if (vm.showLoadFailure) {
+            <div
+              role="alert"
+              class="border-error/40 bg-error-container text-on-error-container flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+            >
+              <span>Couldn't load your projects.</span>
+              <button
+                type="button"
+                class="border-error/50 hover:bg-error/10 focus-visible:ring-error/50 rounded-md border px-3 py-1 text-xs font-semibold transition focus-visible:ring-2 focus-visible:outline-none"
+                (click)="retryLoad()"
+              >
+                Retry
+              </button>
+            </div>
+          } @else if (vm.isEmpty) {
+            <div
+              class="border-outline flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center"
+            >
+              <p class="font-serif text-on-surface m-0 text-xl">No projects yet</p>
+              <p class="text-on-surface-variant m-0 max-w-sm text-sm leading-relaxed">
+                Create a project to choose an institution and study programme, add its documents and
+                start writing indicators.
+              </p>
+              <a
+                routerLink="/new-project"
+                class="border-outline-variant text-on-surface hover:border-primary hover:text-primary focus-visible:ring-primary/50 inline-flex min-h-10 items-center rounded-md border px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:outline-none"
+              >
+                Create your first project
+              </a>
+            </div>
+          } @else {
+            <app-project-filters [form]="filterForm" />
+
+            <p role="status" class="text-on-surface-variant mt-1 mb-4 text-xs">
+              {{ vm.countText }}
+            </p>
+
+            @if (vm.noResults) {
+              <div
+                class="border-outline flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-10 text-center"
+              >
+                <p class="font-serif text-on-surface m-0 text-xl">No projects match your filters</p>
+                <button
+                  type="button"
+                  class="border-outline-variant text-on-surface hover:border-primary hover:text-primary focus-visible:ring-primary/50 inline-flex min-h-10 items-center rounded-md border px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:outline-none"
+                  (click)="clearFilters()"
+                >
+                  Clear filters
+                </button>
+              </div>
+            } @else {
+              <ul class="m-0 grid list-none grid-cols-1 gap-5 p-0 lg:grid-cols-2">
+                @for (project of vm.visible; track project.id) {
+                  <li class="flex">
+                    <app-project-card
+                      [project]="project"
+                      [deleting]="isDeleting(vm.state, project.id)"
+                      (deleteRequested)="confirmDelete($event)"
+                    />
+                  </li>
+                }
+              </ul>
+            }
+          }
+        </section>
+      </div>
+    }
+  </main>
+</div>

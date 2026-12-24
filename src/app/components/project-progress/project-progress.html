@@ -1,0 +1,32 @@
+@if (counts().total === 0) {
+  <p class="text-on-surface-variant m-0 text-xs leading-relaxed">
+    No indicators for this level yet
+  </p>
+} @else {
+  <div class="text-on-surface flex items-baseline justify-between gap-3 text-xs font-medium">
+    <span>{{ counts().ready }} of {{ counts().total }} indicators ready</span>
+    <span class="font-semibold">{{ percent() }}%</span>
+  </div>
+
+  <div
+    role="progressbar"
+    aria-label="Indicators ready"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="percent()"
+    class="bg-surface-container-high mt-1.5 flex h-2 w-full gap-px overflow-hidden rounded-full"
+  >
+    <span class="bg-success h-full" [style.width.%]="segments().ready"></span>
+    <span class="bg-primary h-full" [style.width.%]="segments().generating"></span>
+    <span class="bg-error h-full" [style.width.%]="segments().failed"></span>
+  </div>
+
+  <ul class="text-on-surface-variant m-0 mt-2 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-xs">
+    @for (entry of legend(); track entry.key) {
+      <li class="flex items-center gap-1.5">
+        <span class="h-1.5 w-1.5 rounded-full {{ entry.dot }}" aria-hidden="true"></span>
+        {{ entry.count }} {{ entry.label }}
+      </li>
+    }
+  </ul>
+}

@@ -130,7 +130,7 @@
           <a
             [routerLink]="item.path"
             routerLinkActive="bg-primary-container text-on-primary-container font-semibold"
-            [routerLinkActiveOptions]="{ exact: false }"
+            [routerLinkActiveOptions]="{ exact: item.exact === true }"
             #active="routerLinkActive"
             [attr.aria-current]="active.isActive ? 'page' : null"
             class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex items-center gap-3 rounded-md px-3 py-2 text-xs font-medium transition focus-visible:ring-2 focus-visible:outline-none"

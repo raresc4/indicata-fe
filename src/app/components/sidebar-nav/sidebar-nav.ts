@@ -6,6 +6,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter } from 'rxjs';
 import { SidebarNavItem } from '../../models/sidebar-nav-item.model';
 import { DocumentStateService } from '../../services/document-state.service';
+import { ProjectStateService } from '../../services/project-state.service';
 
 const DESKTOP_MIN_WIDTH = 768;
 
@@ -56,19 +57,30 @@ export class SidebarNav {
   private readonly documentState = toSignal(inject(DocumentStateService).state$, {
     requireSync: true,
   });
+  private readonly projectCount = toSignal(inject(ProjectStateService).projectCount$, {
+    requireSync: true,
+  });
 
   protected readonly navItems = computed<readonly SidebarNavItem[]>(() => {
     const projectId = this.projectId();
     const documents = this.documentState();
+    const projectCount = this.projectCount();
     const documentCount = documents.loaded ? documents.documents.length : 0;
     return [
-      { id: 'projects', label: 'Projects', icon: 'projects' },
+      {
+        id: 'projects',
+        label: 'Projects',
+        icon: 'projects',
+        path: '/',
+        exact: true,
+        badge: projectCount !== null && projectCount > 0 ? projectCount : undefined,
+      },
       {
         id: 'documents',
         label: 'Documents',
         icon: 'documents',
         path: projectId === null ? undefined : `/project/${projectId}/documents`,
-        badge: documentCount > 0 ? documentCount : undefined,
+        badge: projectId !== null && documentCount > 0 ? documentCount : undefined,
       },
       {
         id: 'indicators',
