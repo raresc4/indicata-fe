@@ -4,7 +4,7 @@ import { Component, output } from '@angular/core';
   selector: 'app-indicator-empty-view',
   host: {
     class:
-      'border-outline-variant bg-surface flex min-h-[460px] flex-col items-center justify-center rounded-xl border p-12 text-center',
+      'border-outline-variant bg-surface flex min-h-[460px] flex-col items-center justify-center rounded-lg border p-6 text-center sm:p-12',
   },
   templateUrl: './indicator-empty-view.html',
 })

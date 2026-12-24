@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
   selector: 'app-indicator-generating-view',
   styleUrl: './indicator-generating-view.scss',
   host: {
-    class: 'border-outline-variant bg-surface block rounded-xl border p-8 sm:p-12',
+    class: 'border-outline-variant bg-surface block rounded-lg border p-8 sm:p-12',
   },
   templateUrl: './indicator-generating-view.html',
 })

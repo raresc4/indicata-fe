@@ -10,6 +10,15 @@ export type EvidenceTab = 'sources' | 'versions' | 'diff';
 
 export type GenerationFailure = 'noDocuments' | 'providerUnavailable' | 'unknown';
 
+export type LoadFailureKind = 'notFound' | 'unknown';
+
+export type LoadFailure =
+  | { readonly target: 'tree'; readonly kind: LoadFailureKind }
+  | { readonly target: 'indicator'; readonly kind: LoadFailureKind; readonly code: string }
+  | { readonly target: 'version'; readonly kind: LoadFailureKind; readonly versionId: string };
+
+export type LoadTarget = LoadFailure['target'];
+
 export interface GenerationBackup {
   readonly activeIndicator: Indicator | null;
   readonly activeVersionId: string | null;
@@ -37,4 +46,6 @@ export interface IndicatorScreenState {
   readonly saveStatus: SaveStatus;
   readonly generationFailure: GenerationFailure | null;
   readonly generationBackup: GenerationBackup | null;
+  readonly loadFailure: LoadFailure | null;
+  readonly indicatorLoading: boolean;
 }

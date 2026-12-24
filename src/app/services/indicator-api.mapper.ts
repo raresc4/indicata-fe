@@ -16,7 +16,10 @@ import { Indicator, IndicatorStatus, IndicatorTreeStatus } from '../models/indic
 import { IndicatorDetail } from './indicator-api.service';
 
 export function backendStatusToTreeStatus(status: IndicatorBackendStatus): IndicatorTreeStatus {
-  return status === 'ready' ? 'draft' : 'empty';
+  if (status === 'ready') {
+    return 'draft';
+  }
+  return status === 'failed' ? 'failed' : 'empty';
 }
 
 export function backendStatusToIndicatorStatus(status: IndicatorBackendStatus): IndicatorStatus {
@@ -98,11 +101,9 @@ export function buildIndicatorTree(
       indicators: criterion.rows,
     }));
     const rows = criteria.flatMap((criterion) => criterion.indicators);
-    const reviewed = rows.filter((row) => row.status === 'review').length;
     return {
       id: domain.id,
       label: domain.label,
-      reviewed,
       total: rows.length,
       criteria,
     };

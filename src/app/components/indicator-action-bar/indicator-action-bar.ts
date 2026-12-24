@@ -4,6 +4,7 @@ import { combineLatest, map } from 'rxjs';
 
 import { adjacentCode, flattenRows } from '../../services/indicator-selectors';
 import { IndicatorStateService } from '../../services/indicator-state.service';
+import { UnsavedChangesGuard } from '../../services/unsaved-changes-guard';
 
 interface NavView {
   readonly position: number;
@@ -17,12 +18,13 @@ interface NavView {
   imports: [AsyncPipe],
   host: {
     class:
-      'bg-surface/95 border-outline-variant sticky bottom-0 z-20 flex w-full items-center justify-between gap-3 border-t px-8 py-3 backdrop-blur-xs',
+      'bg-surface/95 border-outline-variant sticky bottom-0 z-20 flex w-full items-center justify-between gap-3 border-t px-4 py-3 backdrop-blur-xs sm:px-8',
   },
   templateUrl: './indicator-action-bar.html',
 })
 export class IndicatorActionBar {
   protected readonly state = inject(IndicatorStateService);
+  private readonly unsavedChanges = inject(UnsavedChangesGuard);
 
   protected readonly nav$ = combineLatest([this.state.state$, this.state.activeIndicator$]).pipe(
     map(([screenState, active]): NavView => {
@@ -37,4 +39,12 @@ export class IndicatorActionBar {
       };
     }),
   );
+
+  protected onPrev(): void {
+    this.unsavedChanges.run(() => this.state.goPrev());
+  }
+
+  protected onNext(): void {
+    this.unsavedChanges.run(() => this.state.goNext());
+  }
 }

@@ -15,7 +15,7 @@
   >
     <span class="flex items-center gap-2">
       <span
-        class="flex h-5 w-5 items-center justify-center rounded font-mono text-[11px] font-bold"
+        class="flex h-5 w-5 items-center justify-center rounded font-mono text-xs font-bold"
         [class.bg-primary]="selected()"
         [class.text-on-primary]="selected()"
         [class.bg-surface-container-high]="!selected()"
@@ -49,12 +49,12 @@
         {{ source().documentTitle }}
       </span>
     </span>
-    <span class="text-on-surface-variant shrink-0 font-mono text-[10px]">{{ meta() }}</span>
+    <span class="text-on-surface-variant shrink-0 font-mono text-xs">{{ meta() }}</span>
   </button>
 
   @if (source().excerpt; as excerpt) {
     <p
-      class="border-outline-variant text-on-surface-variant bg-surface-container-lowest m-0 rounded border p-2 font-serif text-[11px] leading-relaxed"
+      class="border-outline-variant text-on-surface-variant bg-surface-container-lowest m-0 rounded border p-2 font-serif text-xs leading-relaxed"
     >
       <mark class="bg-warning-container text-on-warning-container rounded px-0.5 font-semibold">
         {{ excerpt }}
@@ -62,5 +62,5 @@
     </p>
   }
 
-  <p class="text-on-surface-variant m-0 pt-1 font-mono text-[10px]">{{ source().provenance }}</p>
+  <p class="text-on-surface-variant m-0 pt-1 font-mono text-xs">{{ source().provenance }}</p>
 </div>

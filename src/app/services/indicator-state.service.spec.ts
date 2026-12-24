@@ -314,10 +314,43 @@ describe('IndicatorStateService save active version', () => {
     state.selectIndicator('A.1.1.1');
   });
 
-  it('keeps the active older version and its content after saving', () => {
+  it('overwrites the current version in place when saving it', () => {
+    const edited: IndicatorContent = {
+      sections: [
+        {
+          id: 'section-content',
+          heading: '',
+          blocks: [{ id: 'block-content', runs: [{ text: 'Edited current text' }] }],
+        },
+      ],
+    };
+    state.applyEdit(edited);
+    const requested: Array<readonly [string, string, string, IndicatorContent]> = [];
+    api.saveVersion = (
+      projectId: string,
+      indicatorId: string,
+      versionId: string,
+      content: IndicatorContent,
+    ) => {
+      requested.push([projectId, indicatorId, versionId, content]);
+      return of(detailWithCurrent(edited));
+    };
+    api.createVersion = () => {
+      throw new Error('must not create a version');
+    };
+
+    state.saveActiveVersion();
+
+    expect(requested).toEqual([['project-1', 'ind-test', 'ver-current', edited]]);
+    expect(latest(state.savesAsNewVersion$)).toBe(false);
+    expect(latest(state.saveStatus$)).toBe('saved');
+  });
+
+  it('saves an edited older version as a new current version without touching the old one', () => {
     api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
       of({ versionId, content: OLDER_CONTENT, sources: [] });
     state.loadVersion('ver-older');
+    expect(latest(state.savesAsNewVersion$)).toBe(true);
 
     const edited: IndicatorContent = {
       sections: [
@@ -330,32 +363,89 @@ describe('IndicatorStateService save active version', () => {
     };
     state.applyEdit(edited);
 
-    const refreshed: IndicatorVersion[] = [
-      { id: 'ver-older', versionNumber: 1, origin: 'edited', createdAt: '2026-01-02T00:00:00Z' },
+    const created: IndicatorVersion[] = [
+      { id: 'ver-new', versionNumber: 3, origin: 'edited', createdAt: '2026-01-03T00:00:00Z' },
     ];
-    const refreshedSources: IndicatorSource[] = [];
-    const requested: Array<readonly [string, string, string, IndicatorContent]> = [];
-    api.saveVersion = (
-      projectId: string,
-      indicatorId: string,
-      versionId: string,
-      content: IndicatorContent,
-    ) => {
-      requested.push([projectId, indicatorId, versionId, content]);
+    const requested: Array<readonly [string, string, IndicatorContent]> = [];
+    api.createVersion = (projectId: string, indicatorId: string, content: IndicatorContent) => {
+      requested.push([projectId, indicatorId, content]);
       return of({
-        ...detailWithCurrent(INDICATOR_A111_CONTENT),
-        sources: refreshedSources,
-        versions: refreshed,
+        ...detailWith('ready', edited),
+        sources: [],
+        versions: created,
+        currentVersionId: 'ver-new',
+        currentVersionContent: edited,
       });
+    };
+    api.saveVersion = () => {
+      throw new Error('must not overwrite the older version');
     };
 
     state.saveActiveVersion();
 
-    expect(requested).toEqual([['project-1', 'ind-test', 'ver-older', edited]]);
-    expect(latest(state.activeVersionId$)).toBe('ver-older');
+    expect(requested).toEqual([['project-1', 'ind-test', edited]]);
+    expect(latest(state.activeVersionId$)).toBe('ver-new');
+    expect(state.snapshot.currentVersionId).toBe('ver-new');
     expect(state.snapshot.content).toEqual(edited);
-    expect(state.snapshot.versions).toEqual(refreshed);
+    expect(state.snapshot.versions).toEqual(created);
+    expect(state.snapshot.diffSelection).toEqual([]);
+    expect(latest(state.savesAsNewVersion$)).toBe(false);
     expect(latest(state.saveStatus$)).toBe('saved');
+  });
+
+  it('keeps the older version active and reports an error when creating the version fails', () => {
+    api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
+      of({ versionId, content: OLDER_CONTENT, sources: [] });
+    state.loadVersion('ver-older');
+    state.applyEdit(OLDER_CONTENT);
+    api.createVersion = () => throwError(() => new Error('offline'));
+
+    state.saveActiveVersion();
+
+    expect(latest(state.saveStatus$)).toBe('error');
+    expect(latest(state.activeVersionId$)).toBe('ver-older');
+    expect(latest(state.savesAsNewVersion$)).toBe(true);
+  });
+
+  it('flushes a pending editor edit before reading the content to save', () => {
+    const typed: IndicatorContent = {
+      sections: [
+        {
+          id: 'section-content',
+          heading: '',
+          blocks: [{ id: 'block-content', runs: [{ text: 'Typed a moment ago' }] }],
+        },
+      ],
+    };
+    state.flushRequests$.subscribe(() => state.applyEdit(typed));
+    const saved: IndicatorContent[] = [];
+    api.saveVersion = (
+      _projectId: string,
+      _indicatorId: string,
+      _versionId: string,
+      content: IndicatorContent,
+    ) => {
+      saved.push(content);
+      return of(detailWithCurrent(typed));
+    };
+
+    state.saveActiveVersion();
+
+    expect(saved).toEqual([typed]);
+  });
+
+  it('stays dirty when an edit arrives while a save is in flight', () => {
+    const pending = new Subject<IndicatorDetail>();
+    api.saveVersion = () => pending.asObservable();
+    state.applyEdit(INDICATOR_A111_CONTENT);
+
+    state.saveActiveVersion();
+    expect(latest(state.saveStatus$)).toBe('saving');
+    state.markDirty();
+    pending.next(detailWithCurrent(INDICATOR_A111_CONTENT));
+    pending.complete();
+
+    expect(latest(state.saveStatus$)).toBe('dirty');
   });
 
   it('sets the save status to error when saving fails', () => {
@@ -740,5 +830,219 @@ describe('IndicatorStateService empty project', () => {
 
     expect(state.snapshot.treeLoaded).toBe(true);
     expect(latest(state.projectEmpty$)).toBe(false);
+  });
+});
+
+describe('IndicatorStateService load failures and races', () => {
+  let state: IndicatorStateService;
+  let api: IndicatorApiService;
+
+  const TWO: readonly IndicatorListItemDto[] = [
+    ...LIST,
+    { id: 'ind-other', code: 'A.1.1.2', title: 'Other', position: 2, status: 'empty' },
+  ];
+  const OTHER_DETAIL: IndicatorDetail = {
+    ...detailWith('empty', { sections: [] }),
+    indicator: { ...INDICATOR, id: 'ind-other', code: 'A.1.1.2', title: 'Other' },
+  };
+  const OLDER_CONTENT: IndicatorContent = {
+    sections: [
+      {
+        id: 'section-content',
+        heading: '',
+        blocks: [{ id: 'block-content', runs: [{ text: 'Older version text' }] }],
+      },
+    ],
+  };
+
+  function detailFor(indicatorId: string): IndicatorDetail {
+    return indicatorId === 'ind-other'
+      ? OTHER_DETAIL
+      : {
+          ...detailWith('ready', INDICATOR_A111_CONTENT),
+          currentVersionId: 'ver-current',
+          currentVersionContent: INDICATOR_A111_CONTENT,
+        };
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), IndicatorStateService],
+    });
+    api = TestBed.inject(IndicatorApiService);
+    state = TestBed.inject(IndicatorStateService);
+    api.getProjectIndicators = () => of(TWO);
+    api.getIndicatorDetail = (_projectId: string, indicatorId: string) =>
+      of(detailFor(indicatorId));
+  });
+
+  it('records an unknown tree failure and offers a retry that loads the tree', () => {
+    api.getProjectIndicators = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    state.loadProjectIndicators('project-1');
+
+    expect(state.snapshot.treeLoaded).toBe(false);
+    expect(state.snapshot.loadFailure).toEqual({ target: 'tree', kind: 'unknown' });
+    expect(latest(state.treeLoading$)).toBe(false);
+
+    api.getProjectIndicators = () => of(TWO);
+    state.retryLoad();
+
+    expect(state.snapshot.loadFailure).toBeNull();
+    expect(state.snapshot.treeLoaded).toBe(true);
+    expect(state.snapshot.tree.length).toBe(1);
+  });
+
+  it('reports a missing or forbidden project as notFound', () => {
+    api.getProjectIndicators = () => throwError(() => new HttpErrorResponse({ status: 404 }));
+    state.loadProjectIndicators('project-1');
+    expect(state.snapshot.loadFailure).toEqual({ target: 'tree', kind: 'notFound' });
+
+    api.getProjectIndicators = () => throwError(() => new HttpErrorResponse({ status: 403 }));
+    state.loadProjectIndicators('project-1');
+    expect(state.snapshot.loadFailure).toEqual({ target: 'tree', kind: 'notFound' });
+  });
+
+  it('reports the tree as loading until the list resolves', () => {
+    const pending = new Subject<readonly IndicatorListItemDto[]>();
+    api.getProjectIndicators = () => pending.asObservable();
+    state.loadProjectIndicators('project-1');
+    expect(latest(state.treeLoading$)).toBe(true);
+
+    pending.next(TWO);
+    expect(latest(state.treeLoading$)).toBe(false);
+  });
+
+  it('keeps the current indicator and records a failure when opening another one fails', () => {
+    state.loadProjectIndicators('project-1');
+    state.selectIndicator('A.1.1.1');
+    api.getIndicatorDetail = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+
+    state.selectIndicator('A.1.1.2');
+
+    expect(state.snapshot.activeIndicator?.code).toBe('A.1.1.1');
+    expect(state.snapshot.loadFailure).toEqual({
+      target: 'indicator',
+      kind: 'unknown',
+      code: 'A.1.1.2',
+    });
+    expect(state.snapshot.indicatorLoading).toBe(false);
+    expect(latest(state.saveStatus$)).toBe('idle');
+
+    api.getIndicatorDetail = (_projectId: string, indicatorId: string) =>
+      of(detailFor(indicatorId));
+    state.retryLoad();
+
+    expect(state.snapshot.activeIndicator?.code).toBe('A.1.1.2');
+    expect(state.snapshot.loadFailure).toBeNull();
+  });
+
+  it('does not report a failed version load as a save error', () => {
+    state.loadProjectIndicators('project-1');
+    state.selectIndicator('A.1.1.1');
+    api.getVersion = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+
+    state.loadVersion('ver-older');
+
+    expect(latest(state.saveStatus$)).toBe('idle');
+    expect(state.snapshot.loadFailure).toEqual({
+      target: 'version',
+      kind: 'unknown',
+      versionId: 'ver-older',
+    });
+    expect(state.snapshot.content).toEqual(INDICATOR_A111_CONTENT);
+    expect(state.snapshot.activeVersionId).toBe('ver-current');
+
+    api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
+      of({ versionId, content: OLDER_CONTENT, sources: [] });
+    state.retryLoad();
+
+    expect(state.snapshot.content).toEqual(OLDER_CONTENT);
+    expect(state.snapshot.loadFailure).toBeNull();
+  });
+
+  it('retries nothing when there is no failure', () => {
+    let calls = 0;
+    api.getProjectIndicators = () => {
+      calls += 1;
+      return of(TWO);
+    };
+
+    state.retryLoad();
+
+    expect(calls).toBe(0);
+  });
+
+  it('applies only the latest indicator selection when responses arrive out of order', () => {
+    state.loadProjectIndicators('project-1');
+    const first = new Subject<IndicatorDetail>();
+    api.getIndicatorDetail = (_projectId: string, indicatorId: string) =>
+      indicatorId === 'ind-test' ? first.asObservable() : of(detailFor(indicatorId));
+
+    state.selectIndicator('A.1.1.1');
+    state.selectIndicator('A.1.1.2');
+    expect(state.snapshot.activeIndicator?.code).toBe('A.1.1.2');
+
+    first.next(detailFor('ind-test'));
+    first.complete();
+
+    expect(state.snapshot.activeIndicator?.code).toBe('A.1.1.2');
+  });
+
+  it('drops a pending version response once another indicator is opened', () => {
+    state.loadProjectIndicators('project-1');
+    state.selectIndicator('A.1.1.1');
+    const pending = new Subject<{
+      versionId: string;
+      content: IndicatorContent;
+      sources: IndicatorSource[];
+    }>();
+    api.getVersion = () => pending.asObservable();
+
+    state.loadVersion('ver-older');
+    state.selectIndicator('A.1.1.2');
+    pending.next({ versionId: 'ver-older', content: OLDER_CONTENT, sources: [] });
+    pending.complete();
+
+    expect(state.snapshot.activeIndicator?.code).toBe('A.1.1.2');
+    expect(state.snapshot.content).toEqual({ sections: [] });
+    expect(state.snapshot.activeVersionId).toBeNull();
+  });
+
+  it('clears a failure when another load starts', () => {
+    state.loadProjectIndicators('project-1');
+    api.getIndicatorDetail = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    state.selectIndicator('A.1.1.1');
+    expect(state.snapshot.loadFailure).not.toBeNull();
+
+    api.getIndicatorDetail = (_projectId: string, indicatorId: string) =>
+      of(detailFor(indicatorId));
+    state.selectIndicator('A.1.1.2');
+
+    expect(state.snapshot.loadFailure).toBeNull();
+  });
+
+  it('keeps the diff stream alive when a version cannot be fetched', () => {
+    const versions: readonly IndicatorVersion[] = [
+      { id: 'ver-1', versionNumber: 1, origin: 'generated', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 'ver-2', versionNumber: 2, origin: 'edited', createdAt: '2026-01-02T00:00:00Z' },
+    ];
+    api.getIndicatorDetail = () => of({ ...detailFor('ind-test'), versions });
+    state.loadProjectIndicators('project-1');
+    state.selectIndicator('A.1.1.1');
+    api.getVersion = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    const seen: unknown[] = [];
+    state.diff$.subscribe((diff) => seen.push(diff));
+
+    state.toggleDiffVersion('ver-1');
+    state.toggleDiffVersion('ver-2');
+    expect(seen[seen.length - 1]).toBeNull();
+
+    api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
+      of({ versionId, content: INDICATOR_A111_CONTENT, sources: [] });
+    state.clearDiffVersions();
+    state.toggleDiffVersion('ver-1');
+    state.toggleDiffVersion('ver-2');
+
+    expect(seen[seen.length - 1]).not.toBeNull();
   });
 });

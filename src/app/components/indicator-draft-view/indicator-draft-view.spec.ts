@@ -4,10 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import axe from 'axe-core';
 import { Editor } from '@tiptap/core';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { INDICATOR_A111_CONTENT, INDICATOR_A111_SOURCES } from '../../mocks/indicator-a111.mock';
 import { stubIndicatorApi } from '../../mocks/indicator-api.stub';
+
+import { INDICATOR_A111_DETAIL } from '../../mocks/indicator-api.stub';
 import { IndicatorApiService } from '../../services/indicator-api.service';
 import { IndicatorStateService } from '../../services/indicator-state.service';
 import { IndicatorDraftView } from './indicator-draft-view';
@@ -239,5 +242,194 @@ describe('IndicatorDraftView', () => {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
     });
     expect(results.violations).toEqual([]);
+  });
+});
+
+describe('IndicatorDraftView edit tracking', () => {
+  let state: IndicatorStateService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [IndicatorDraftView],
+      providers: [provideHttpClient(), IndicatorStateService],
+    });
+    const api = TestBed.inject(IndicatorApiService);
+    stubIndicatorApi(api);
+    api.saveVersion = () => of(INDICATOR_A111_DETAIL);
+    state = TestBed.inject(IndicatorStateService);
+    state.loadTree('project-1');
+    state.selectIndicator('A.1.1.1');
+  });
+
+  async function renderWithEditor(): Promise<{
+    readonly editor: Editor;
+    readonly fixture: ReturnType<typeof TestBed.createComponent<IndicatorDraftView>>;
+  }> {
+    const { fixture } = render();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const editor = (
+      fixture.componentInstance as unknown as { editorRef: () => Editor | null }
+    ).editorRef();
+    if (editor === null) {
+      throw new Error('editor was not created');
+    }
+    return { editor, fixture };
+  }
+
+  it('marks the screen dirty as soon as the user types, before the debounce elapses', async () => {
+    const { editor } = await renderWithEditor();
+    expect(state.snapshot.saveStatus).toBe('idle');
+
+    editor.commands.insertContent('Typed text');
+
+    expect(state.snapshot.saveStatus).toBe('dirty');
+  });
+
+  it('applies the typed text to the state when a save flushes the pending edit', async () => {
+    const { editor } = await renderWithEditor();
+    editor.commands.insertContent('Typed text');
+    expect(JSON.stringify(state.snapshot.content)).not.toContain('Typed text');
+
+    state.saveActiveVersion();
+
+    expect(JSON.stringify(state.snapshot.content)).toContain('Typed text');
+  });
+
+  it('does not mark an untouched editor dirty when the content is replaced from outside', async () => {
+    const { fixture } = await renderWithEditor();
+
+    fixture.componentRef.setInput('content', {
+      sections: INDICATOR_A111_CONTENT.sections.map((section, index) =>
+        index === 0 ? { ...section, heading: 'Replaced from outside' } : section,
+      ),
+    });
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 700));
+
+    expect(state.snapshot.saveStatus).toBe('idle');
+  });
+});
+
+describe('IndicatorDraftView marker menu', () => {
+  let state: IndicatorStateService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [IndicatorDraftView],
+      providers: [provideHttpClient(), IndicatorStateService],
+    });
+    stubIndicatorApi(TestBed.inject(IndicatorApiService));
+    state = TestBed.inject(IndicatorStateService);
+    state.loadTree('project-1');
+    state.selectIndicator('A.1.1.1');
+  });
+
+  async function openMenu(): Promise<{
+    readonly host: HTMLElement;
+    readonly fixture: ReturnType<typeof TestBed.createComponent<IndicatorDraftView>>;
+    readonly marker: HTMLElement;
+  }> {
+    const { fixture } = render();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const marker = host.querySelector<HTMLElement>('[data-unsourced]');
+    if (marker === null) {
+      throw new Error('fixture content has no unsourced marker');
+    }
+    marker.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.detectChanges();
+    return { host, fixture, marker };
+  }
+
+  function menuItems(host: HTMLElement): HTMLElement[] {
+    return Array.from(host.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  }
+
+  it('moves focus to the first menu item when the menu opens', async () => {
+    const { host } = await openMenu();
+
+    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+    expect(document.activeElement).toBe(menuItems(host)[0]);
+  });
+
+  it('keeps the menu open for the click that opened it and for clicks inside it', async () => {
+    const { host, fixture, marker } = await openMenu();
+
+    marker.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+
+    (host.querySelector('[role="menu"]') as HTMLElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it('closes on a click outside the menu and its marker', async () => {
+    const { host, fixture } = await openMenu();
+
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('closes when the page scrolls or the window is resized', async () => {
+    const first = await openMenu();
+    document.body.dispatchEvent(new Event('scroll'));
+    first.fixture.detectChanges();
+    expect(first.host.querySelector('[role="menu"]')).toBeNull();
+
+    const second = await openMenu();
+    window.dispatchEvent(new Event('resize'));
+    second.fixture.detectChanges();
+    expect(second.host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('closes with Escape', async () => {
+    const { host, fixture } = await openMenu();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('moves focus between items with the arrow keys, Home and End, wrapping at the ends', async () => {
+    const { host, fixture } = await openMenu();
+    const menu = host.querySelector('[role="menu"]') as HTMLElement;
+    const items = menuItems(host);
+    expect(items.length).toBeGreaterThan(1);
+
+    function press(key: string): void {
+      menu.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    }
+
+    press('ArrowDown');
+    expect(document.activeElement).toBe(items[1]);
+    press('End');
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    press('ArrowDown');
+    expect(document.activeElement).toBe(items[0]);
+    press('ArrowUp');
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    press('Home');
+    expect(document.activeElement).toBe(items[0]);
+  });
+
+  it('closes on Tab instead of leaving the menu open behind the focus', async () => {
+    const { host, fixture } = await openMenu();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+
+    (host.querySelector('[role="menu"]') as HTMLElement).dispatchEvent(tab);
+    fixture.detectChanges();
+
+    expect(tab.defaultPrevented).toBe(true);
+    expect(host.querySelector('[role="menu"]')).toBeNull();
   });
 });

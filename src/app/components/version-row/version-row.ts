@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 
 import { IndicatorVersion, VersionOrigin } from '../../models/indicator-version.model';
@@ -24,6 +25,7 @@ const ORIGIN_PRESENTATION: Record<VersionOrigin, OriginPresentation> = {
 
 @Component({
   selector: 'app-version-row',
+  imports: [DatePipe],
   host: {
     class: 'block',
   },
@@ -42,23 +44,6 @@ export class VersionRow {
     () => ORIGIN_PRESENTATION[this.version().origin],
   );
 
-  protected readonly formattedTimestamp = computed<string>(() =>
-    formatTimestamp(this.version().createdAt),
-  );
-
-  protected readonly selectLabel = computed<string>(() => {
-    const version = this.version();
-    const action = this.selected() ? 'Deselect' : 'Select';
-    return `${action} version ${version.versionNumber} for comparison`;
-  });
-
-  protected readonly loadLabel = computed<string>(() => {
-    const version = this.version();
-    return this.active()
-      ? `Currently viewing version ${version.versionNumber}`
-      : `Load version ${version.versionNumber} into the editor`;
-  });
-
   protected readonly loadButtonClasses = computed<string>(() =>
     this.active()
       ? 'border-primary bg-primary text-on-primary hover:bg-primary/90'
@@ -72,18 +57,4 @@ export class VersionRow {
   protected emitLoad(): void {
     this.load.emit(this.version().id);
   }
-}
-
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return date.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { MatDialog } from '@angular/material/dialog';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
 import { INDICATOR_A111_CONTENT } from '../../mocks/indicator-a111.mock';
@@ -8,6 +9,7 @@ import { stubIndicatorApi } from '../../mocks/indicator-api.stub';
 import { Indicator } from '../../models/indicator.model';
 import { IndicatorApiService, IndicatorDetail } from '../../services/indicator-api.service';
 import { IndicatorStateService } from '../../services/indicator-state.service';
+import { UnsavedChangesGuard } from '../../services/unsaved-changes-guard';
 import { IndicatorActionBar } from './indicator-action-bar';
 
 const BASE: Indicator = {
@@ -40,7 +42,7 @@ describe('IndicatorActionBar', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [IndicatorActionBar],
-      providers: [provideHttpClient(), IndicatorStateService],
+      providers: [provideHttpClient(), IndicatorStateService, UnsavedChangesGuard],
     });
     stubIndicatorApi(TestBed.inject(IndicatorApiService));
     state = TestBed.inject(IndicatorStateService);
@@ -76,5 +78,63 @@ describe('IndicatorActionBar', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ')).toContain('1 / 39');
+  });
+});
+
+describe('IndicatorActionBar unsaved changes', () => {
+  let state: IndicatorStateService;
+  const open = vi.fn();
+
+  beforeEach(() => {
+    open.mockReset();
+    TestBed.configureTestingModule({
+      imports: [IndicatorActionBar],
+      providers: [
+        provideHttpClient(),
+        IndicatorStateService,
+        UnsavedChangesGuard,
+        { provide: MatDialog, useValue: { open } },
+      ],
+    });
+    stubIndicatorApi(TestBed.inject(IndicatorApiService));
+    state = TestBed.inject(IndicatorStateService);
+    state.loadTree('project-1');
+    state.selectIndicator('A.1.1.1');
+  });
+
+  it('goes to the next indicator without a prompt when nothing is unsaved', () => {
+    const next = vi.spyOn(state, 'goNext');
+    const fixture = TestBed.createComponent(IndicatorActionBar);
+    fixture.detectChanges();
+
+    navButton(fixture, 'Next').click();
+
+    expect(open).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks first and does not move when the prompt is cancelled', () => {
+    const next = vi.spyOn(state, 'goNext');
+    const fixture = TestBed.createComponent(IndicatorActionBar);
+    fixture.detectChanges();
+    state.markDirty();
+    open.mockReturnValue({ afterClosed: () => of('cancel') });
+
+    navButton(fixture, 'Next').click();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('moves after the changes are discarded', () => {
+    const next = vi.spyOn(state, 'goNext');
+    const fixture = TestBed.createComponent(IndicatorActionBar);
+    fixture.detectChanges();
+    state.markDirty();
+    open.mockReturnValue({ afterClosed: () => of('discard') });
+
+    navButton(fixture, 'Next').click();
+
+    expect(next).toHaveBeenCalledTimes(1);
   });
 });

@@ -43,10 +43,11 @@ describe('IndicatorTreeDomain', () => {
     return fixture.nativeElement.querySelector('button') as HTMLButtonElement;
   }
 
-  it('renders the label and reviewed/total counter', () => {
+  it('renders the label and the total counter', () => {
     const text = header().textContent ?? '';
     expect(text).toContain('Domeniul A · Capacitate');
-    expect(text).toContain('6/12');
+    expect(text).toContain('12');
+    expect(text).not.toContain('/12');
   });
 
   it('renders a row per indicator when expanded', () => {

@@ -22,15 +22,15 @@
 </div>
 
 <h2 class="text-on-surface mb-2 font-serif text-xl font-semibold">No content drafted yet</h2>
-<p class="text-on-surface-variant mb-6 max-w-sm text-xs leading-relaxed">
+<p class="text-on-surface-variant mb-6 max-w-sm text-sm leading-relaxed">
   Attach verified university documents, regulations, or Senate decisions, then let Indicata draft
   the initial ARACIS compliance report.
 </p>
 
-<div class="flex items-center gap-3">
+<div class="flex flex-wrap items-center justify-center gap-3">
   <button
     type="button"
-    class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 focus-visible:ring-offset-surface inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
+    class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 focus-visible:ring-offset-surface inline-flex items-center min-h-10 gap-2 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
     (click)="generate.emit()"
   >
     <svg
@@ -54,7 +54,7 @@
   </button>
   <button
     type="button"
-    class="text-on-surface bg-surface border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 focus-visible:ring-offset-surface inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
+    class="text-on-surface bg-surface border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 focus-visible:ring-offset-surface inline-flex items-center min-h-10 gap-2 rounded-md border px-4 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
     (click)="uploadSources.emit()"
   >
     <svg

@@ -4,11 +4,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject, forkJoin, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 
+import { IndicatorListItemDto } from '../models/indicator-api.model';
 import { IndicatorContent } from '../models/indicator-content.model';
 import {
   EvidenceTab,
   GenerationFailure,
   IndicatorScreenState,
+  LoadFailure,
+  LoadFailureKind,
   SaveStatus,
 } from '../models/indicator-screen-state.model';
 import { IndicatorVersion } from '../models/indicator-version.model';
@@ -27,11 +30,9 @@ import {
   indicatorReducer,
 } from './indicator-reducer';
 import {
-  IndicatorProgress,
   IndicatorViewToken,
   adjacentCode,
   contentToPlainText,
-  progress,
   unsourcedCount,
   viewTokenFor,
 } from './indicator-selectors';
@@ -42,6 +43,9 @@ export class IndicatorStateService {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly generateTrigger = new Subject<GenerationRequest>();
+  private readonly flushEdits = new Subject<void>();
+  private readonly treeTrigger = new Subject<string>();
+  private readonly loadTrigger = new Subject<LoadRequest>();
 
   private codeToId: ReadonlyMap<string, string> = new Map<string, string>();
   private projectId: string | null = null;
@@ -52,6 +56,7 @@ export class IndicatorStateService {
   );
   readonly state$: Observable<IndicatorScreenState> = this.subject.asObservable();
   readonly projectId$: Observable<string | null> = this.projectIdSubject.asObservable();
+  readonly flushRequests$: Observable<void> = this.flushEdits.asObservable();
 
   readonly activeIndicator$: Observable<Indicator | null> = this.state$.pipe(
     map((state) => state.activeIndicator),
@@ -63,15 +68,23 @@ export class IndicatorStateService {
     distinctUntilChanged(),
   );
 
-  readonly progress$: Observable<IndicatorProgress> = this.state$.pipe(
-    map((state) => progress(state.tree)),
-    distinctUntilChanged(
-      (a, b) => a.reviewed === b.reviewed && a.total === b.total && a.ratio === b.ratio,
-    ),
-  );
-
   readonly projectEmpty$: Observable<boolean> = this.state$.pipe(
     map((state) => state.treeLoaded && state.tree.length === 0),
+    distinctUntilChanged(),
+  );
+
+  readonly loadFailure$: Observable<LoadFailure | null> = this.state$.pipe(
+    map((state) => state.loadFailure),
+    distinctUntilChanged(),
+  );
+
+  readonly indicatorLoading$: Observable<boolean> = this.state$.pipe(
+    map((state) => state.indicatorLoading),
+    distinctUntilChanged(),
+  );
+
+  readonly treeLoading$: Observable<boolean> = this.state$.pipe(
+    map((state) => !state.treeLoaded && state.loadFailure?.target !== 'tree'),
     distinctUntilChanged(),
   );
 
@@ -82,6 +95,11 @@ export class IndicatorStateService {
 
   readonly saveStatus$: Observable<SaveStatus> = this.state$.pipe(
     map((state) => state.saveStatus),
+    distinctUntilChanged(),
+  );
+
+  readonly savesAsNewVersion$: Observable<boolean> = this.state$.pipe(
+    map((state) => savesAsNewVersion(state)),
     distinctUntilChanged(),
   );
 
@@ -132,6 +150,7 @@ export class IndicatorStateService {
           toVersion: pair.toVersion,
           segments: diffLines(contentToPlainText(from.content), contentToPlainText(to.content)),
         })),
+        catchError(() => of(null)),
       );
     }),
   );
@@ -153,6 +172,20 @@ export class IndicatorStateService {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((outcome) => this.applyGenerationOutcome(outcome));
+
+    this.treeTrigger
+      .pipe(
+        switchMap((projectId) => this.runTreeLoad(projectId)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((outcome) => this.applyTreeOutcome(outcome));
+
+    this.loadTrigger
+      .pipe(
+        switchMap((request) => this.runLoad(request)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((outcome) => this.applyLoadOutcome(outcome));
   }
 
   get snapshot(): IndicatorScreenState {
@@ -166,10 +199,8 @@ export class IndicatorStateService {
   loadProjectIndicators(projectId: string): void {
     this.projectId = projectId;
     this.projectIdSubject.next(projectId);
-    this.api.getProjectIndicators(projectId).subscribe((items) => {
-      this.codeToId = codeToIdMap(items);
-      this.dispatch({ type: 'setTree', tree: buildIndicatorTree(items) });
-    });
+    this.dispatch({ type: 'loadStarted', target: 'tree' });
+    this.treeTrigger.next(projectId);
   }
 
   loadTree(projectId: string): void {
@@ -177,13 +208,12 @@ export class IndicatorStateService {
   }
 
   selectIndicator(code: string): void {
-    const id = this.codeToId.get(code);
-    if (this.projectId === null || id === undefined) {
+    const indicatorId = this.codeToId.get(code);
+    if (this.projectId === null || indicatorId === undefined) {
       return;
     }
-    this.api.getIndicatorDetail(this.projectId, id).subscribe((detail) => {
-      this.dispatch({ type: 'loadIndicator', detail });
-    });
+    this.dispatch({ type: 'loadStarted', target: 'indicator' });
+    this.loadTrigger.next({ kind: 'indicator', projectId: this.projectId, indicatorId, code });
   }
 
   loadVersion(versionId: string): void {
@@ -201,16 +231,33 @@ export class IndicatorStateService {
       this.dispatch({ type: 'loadCurrentVersion' });
       return;
     }
-    this.api.getVersion(this.projectId, indicatorId, versionId).subscribe({
-      next: (loaded: LoadedVersion) =>
-        this.dispatch({
-          type: 'loadVersionContent',
-          content: loaded.content,
-          sources: loaded.sources,
-          versionId: loaded.versionId,
-        }),
-      error: () => this.dispatch({ type: 'setSaveStatus', status: 'error' }),
+    this.dispatch({ type: 'loadStarted', target: 'version' });
+    this.loadTrigger.next({
+      kind: 'version',
+      projectId: this.projectId,
+      indicatorId,
+      versionId,
     });
+  }
+
+  retryLoad(): void {
+    const failure = this.snapshot.loadFailure;
+    if (failure === null) {
+      return;
+    }
+    switch (failure.target) {
+      case 'tree':
+        if (this.projectId !== null) {
+          this.loadProjectIndicators(this.projectId);
+        }
+        return;
+      case 'indicator':
+        this.selectIndicator(failure.code);
+        return;
+      case 'version':
+        this.loadVersion(failure.versionId);
+        return;
+    }
   }
 
   goPrev(): void {
@@ -249,6 +296,10 @@ export class IndicatorStateService {
     this.dispatch({ type: 'clearDiffVersions' });
   }
 
+  markDirty(): void {
+    this.dispatch({ type: 'setSaveStatus', status: 'dirty' });
+  }
+
   applyEdit(patch: IndicatorContent): void {
     this.dispatch({ type: 'applyContent', content: patch });
     this.dispatch({ type: 'setSaveStatus', status: 'dirty' });
@@ -269,9 +320,11 @@ export class IndicatorStateService {
   }
 
   saveActiveVersion(): void {
-    const indicatorId = this.snapshot.activeIndicator?.id;
-    const versionId = this.snapshot.activeVersionId;
-    const content = this.snapshot.content;
+    this.flushEdits.next();
+    const state = this.snapshot;
+    const indicatorId = state.activeIndicator?.id;
+    const versionId = state.activeVersionId;
+    const content = state.content;
     if (
       this.projectId === null ||
       indicatorId === undefined ||
@@ -281,10 +334,20 @@ export class IndicatorStateService {
       return;
     }
     this.dispatch({ type: 'setSaveStatus', status: 'saving' });
+    if (savesAsNewVersion(state)) {
+      this.api.createVersion(this.projectId, indicatorId, content).subscribe({
+        next: (detail) => {
+          this.dispatch({ type: 'finishCreateVersion', detail });
+          this.markSavedIfUnchanged();
+        },
+        error: () => this.dispatch({ type: 'setSaveStatus', status: 'error' }),
+      });
+      return;
+    }
     this.api.saveVersion(this.projectId, indicatorId, versionId, content).subscribe({
       next: (detail) => {
         this.dispatch({ type: 'finishSaveVersion', detail });
-        this.dispatch({ type: 'setSaveStatus', status: 'saved' });
+        this.markSavedIfUnchanged();
       },
       error: () => this.dispatch({ type: 'setSaveStatus', status: 'error' }),
     });
@@ -292,6 +355,82 @@ export class IndicatorStateService {
 
   setSaveStatus(status: SaveStatus): void {
     this.dispatch({ type: 'setSaveStatus', status });
+  }
+
+  private markSavedIfUnchanged(): void {
+    if (this.snapshot.saveStatus === 'saving') {
+      this.dispatch({ type: 'setSaveStatus', status: 'saved' });
+    }
+  }
+
+  private runTreeLoad(projectId: string): Observable<TreeOutcome> {
+    return this.api.getProjectIndicators(projectId).pipe(
+      map((items): TreeOutcome => ({ kind: 'loaded', items })),
+      catchError((error: unknown) =>
+        of<TreeOutcome>({
+          kind: 'failed',
+          failure: { target: 'tree', kind: failureKindFor(error) },
+        }),
+      ),
+    );
+  }
+
+  private applyTreeOutcome(outcome: TreeOutcome): void {
+    if (outcome.kind === 'failed') {
+      this.dispatch({ type: 'loadFailed', failure: outcome.failure });
+      return;
+    }
+    this.codeToId = codeToIdMap(outcome.items);
+    this.dispatch({ type: 'setTree', tree: buildIndicatorTree(outcome.items) });
+  }
+
+  private runLoad(request: LoadRequest): Observable<LoadOutcome> {
+    if (request.kind === 'indicator') {
+      return this.api.getIndicatorDetail(request.projectId, request.indicatorId).pipe(
+        map((detail): LoadOutcome => ({ kind: 'indicatorLoaded', detail })),
+        catchError((error: unknown) =>
+          of<LoadOutcome>({
+            kind: 'failed',
+            failure: { target: 'indicator', kind: failureKindFor(error), code: request.code },
+          }),
+        ),
+      );
+    }
+    return this.api.getVersion(request.projectId, request.indicatorId, request.versionId).pipe(
+      map((loaded): LoadOutcome => ({
+        kind: 'versionLoaded',
+        indicatorId: request.indicatorId,
+        loaded,
+      })),
+      catchError((error: unknown) =>
+        of<LoadOutcome>({
+          kind: 'failed',
+          failure: { target: 'version', kind: failureKindFor(error), versionId: request.versionId },
+        }),
+      ),
+    );
+  }
+
+  private applyLoadOutcome(outcome: LoadOutcome): void {
+    switch (outcome.kind) {
+      case 'indicatorLoaded':
+        this.dispatch({ type: 'loadIndicator', detail: outcome.detail });
+        return;
+      case 'versionLoaded':
+        if (this.snapshot.activeIndicator?.id !== outcome.indicatorId) {
+          return;
+        }
+        this.dispatch({
+          type: 'loadVersionContent',
+          content: outcome.loaded.content,
+          sources: outcome.loaded.sources,
+          versionId: outcome.loaded.versionId,
+        });
+        return;
+      case 'failed':
+        this.dispatch({ type: 'loadFailed', failure: outcome.failure });
+        return;
+    }
   }
 
   private runGeneration(request: GenerationRequest): Observable<GenerationOutcome> {
@@ -336,6 +475,40 @@ export class IndicatorStateService {
   }
 }
 
+type LoadRequest =
+  | {
+      readonly kind: 'indicator';
+      readonly projectId: string;
+      readonly indicatorId: string;
+      readonly code: string;
+    }
+  | {
+      readonly kind: 'version';
+      readonly projectId: string;
+      readonly indicatorId: string;
+      readonly versionId: string;
+    };
+
+type LoadOutcome =
+  | { readonly kind: 'indicatorLoaded'; readonly detail: IndicatorDetail }
+  | {
+      readonly kind: 'versionLoaded';
+      readonly indicatorId: string;
+      readonly loaded: LoadedVersion;
+    }
+  | { readonly kind: 'failed'; readonly failure: LoadFailure };
+
+type TreeOutcome =
+  | { readonly kind: 'loaded'; readonly items: readonly IndicatorListItemDto[] }
+  | { readonly kind: 'failed'; readonly failure: LoadFailure };
+
+function failureKindFor(error: unknown): LoadFailureKind {
+  if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 404)) {
+    return 'notFound';
+  }
+  return 'unknown';
+}
+
 interface GenerationRequest {
   readonly projectId: string;
   readonly indicatorId: string;
@@ -359,6 +532,14 @@ function generationFailureFor(error: unknown): GenerationFailure {
     }
   }
   return 'unknown';
+}
+
+function savesAsNewVersion(state: IndicatorScreenState): boolean {
+  return (
+    state.activeVersionId !== null &&
+    state.currentVersionId !== null &&
+    state.activeVersionId !== state.currentVersionId
+  );
 }
 
 function hasDraftContent(content: IndicatorContent | null): boolean {

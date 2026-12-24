@@ -1,15 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { MatTabGroup } from '@angular/material/tabs';
 import axe from 'axe-core';
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubIndicatorApi } from '../../mocks/indicator-api.stub';
 import { IndicatorApiService } from '../../services/indicator-api.service';
 import { IndicatorStateService } from '../../services/indicator-state.service';
+import { UnsavedChangesGuard } from '../../services/unsaved-changes-guard';
 import { EvidencePanel } from './evidence-panel';
 
 function cards(fixture: ReturnType<typeof TestBed.createComponent<EvidencePanel>>): HTMLElement[] {
@@ -23,7 +25,12 @@ describe('EvidencePanel', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EvidencePanel],
-      providers: [provideHttpClient(), provideRouter([]), IndicatorStateService],
+      providers: [
+        provideHttpClient(),
+        provideRouter([]),
+        IndicatorStateService,
+        UnsavedChangesGuard,
+      ],
     });
     stubIndicatorApi(TestBed.inject(IndicatorApiService));
     state = TestBed.inject(IndicatorStateService);
@@ -224,5 +231,79 @@ describe('EvidencePanel', () => {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
     });
     expect(results.violations).toEqual([]);
+  });
+});
+
+describe('EvidencePanel unsaved changes', () => {
+  let state: IndicatorStateService;
+  const open = vi.fn();
+
+  beforeEach(() => {
+    open.mockReset();
+    TestBed.configureTestingModule({
+      imports: [EvidencePanel],
+      providers: [
+        provideHttpClient(),
+        provideRouter([]),
+        IndicatorStateService,
+        UnsavedChangesGuard,
+        { provide: MatDialog, useValue: { open } },
+      ],
+    });
+    const api = TestBed.inject(IndicatorApiService);
+    stubIndicatorApi(api);
+    api.getVersion = (_projectId: string, _indicatorId: string, versionId: string) =>
+      of({ versionId, content: { sections: [] }, sources: [] });
+    state = TestBed.inject(IndicatorStateService);
+    state.loadTree('project-1');
+    state.selectIndicator('A.1.1.1');
+    state.setEvidenceTab('versions');
+  });
+
+  function loadButtons(
+    fixture: ReturnType<typeof TestBed.createComponent<EvidencePanel>>,
+  ): HTMLButtonElement[] {
+    return Array.from(
+      fixture.nativeElement.querySelectorAll('app-version-row button[aria-pressed]'),
+    ).filter((button) =>
+      /^View version/.test(((button as HTMLButtonElement).textContent ?? '').trim()),
+    ) as HTMLButtonElement[];
+  }
+
+  it('loads another version straight away when nothing is unsaved', () => {
+    const fixture = TestBed.createComponent(EvidencePanel);
+    fixture.detectChanges();
+
+    loadButtons(fixture)[0].click();
+
+    expect(open).not.toHaveBeenCalled();
+    expect(state.snapshot.activeVersionId).not.toBe(state.snapshot.currentVersionId);
+  });
+
+  it('asks first and keeps the current version when the prompt is cancelled', () => {
+    const fixture = TestBed.createComponent(EvidencePanel);
+    fixture.detectChanges();
+    state.markDirty();
+    open.mockReturnValue({ afterClosed: () => of('cancel') });
+
+    loadButtons(fixture)[0].click();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(state.snapshot.activeVersionId).toBe(state.snapshot.currentVersionId);
+  });
+
+  it('does not ask when the version is already the one on screen', () => {
+    const fixture = TestBed.createComponent(EvidencePanel);
+    fixture.detectChanges();
+    state.markDirty();
+    const active = Array.from(
+      fixture.nativeElement.querySelectorAll('app-version-row button[aria-pressed="true"]'),
+    ).find((button) =>
+      ((button as HTMLButtonElement).textContent ?? '').trim().startsWith('Viewing'),
+    ) as HTMLButtonElement;
+
+    active.click();
+
+    expect(open).not.toHaveBeenCalled();
   });
 });

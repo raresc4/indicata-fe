@@ -1,6 +1,6 @@
 export type IndicatorStatus = 'empty' | 'generating' | 'ready' | 'failed';
 
-export type IndicatorTreeStatus = 'empty' | 'draft' | 'review';
+export type IndicatorTreeStatus = 'empty' | 'draft' | 'failed';
 
 export interface Indicator {
   readonly id: string;

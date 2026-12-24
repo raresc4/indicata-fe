@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import axe from 'axe-core';
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { INDICATOR_A111_CONTENT } from '../../mocks/indicator-a111.mock';
 import { IndicatorListItemDto } from '../../models/indicator-api.model';
@@ -101,6 +101,59 @@ describe('DashboardPage', () => {
   });
 });
 
+describe('DashboardPage unsaved changes', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<DashboardPage>>;
+  let state: IndicatorStateService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [DashboardPage],
+      providers: [
+        provideHttpClient(),
+        { provide: ActivatedRoute, useValue: activatedRouteStub('project-123') },
+      ],
+    });
+    const api = TestBed.inject(IndicatorApiService);
+    api.getProjectIndicators = () => of(LIST);
+    api.getIndicatorDetail = () => of(DETAIL);
+    TestBed.inject(DocumentApiService).list = () => of([]);
+    fixture = TestBed.createComponent(DashboardPage);
+    fixture.detectChanges();
+    state = fixture.debugElement.injector.get(IndicatorStateService);
+  });
+
+  function fireBeforeUnload(): boolean {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  it('lets the user leave without a prompt when nothing is unsaved', () => {
+    let allowed: boolean | undefined;
+
+    fixture.componentInstance.confirmLeave().subscribe((value) => (allowed = value));
+
+    expect(allowed).toBe(true);
+  });
+
+  it('does not warn on tab close when nothing is unsaved', () => {
+    expect(fireBeforeUnload()).toBe(false);
+  });
+
+  it('warns on tab close while there are unsaved changes', () => {
+    state.markDirty();
+
+    expect(fireBeforeUnload()).toBe(true);
+  });
+
+  it('stops warning once the changes are saved', () => {
+    state.markDirty();
+    state.setSaveStatus('saved');
+
+    expect(fireBeforeUnload()).toBe(false);
+  });
+});
+
 describe('DashboardPage with an empty project', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<DashboardPage>>;
   let detailCalls: number;
@@ -142,5 +195,234 @@ describe('DashboardPage with an empty project', () => {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
     });
     expect(results.violations).toEqual([]);
+  });
+});
+
+describe('DashboardPage responsive layout', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<DashboardPage>>;
+  const originalWidth = window.innerWidth;
+
+  function setWidth(width: number): void {
+    Object.defineProperty(window, 'innerWidth', {
+      value: width,
+      configurable: true,
+      writable: true,
+    });
+  }
+
+  function create(width: number): void {
+    setWidth(width);
+    TestBed.configureTestingModule({
+      imports: [DashboardPage],
+      providers: [
+        provideHttpClient(),
+        { provide: ActivatedRoute, useValue: activatedRouteStub('project-123') },
+      ],
+    });
+    const api = TestBed.inject(IndicatorApiService);
+    api.getProjectIndicators = () => of(LIST);
+    api.getIndicatorDetail = (_projectId: string, indicatorId: string) =>
+      of(
+        indicatorId === 'id-a112'
+          ? {
+              ...DETAIL,
+              indicator: {
+                id: 'id-a112',
+                code: 'A.1.1.2',
+                title: 'Second',
+                position: 2,
+                status: 'ready' as const,
+              },
+            }
+          : DETAIL,
+      );
+    TestBed.inject(DocumentApiService).list = () => of([]);
+    fixture = TestBed.createComponent(DashboardPage);
+    fixture.detectChanges();
+  }
+
+  function el(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function toggle(label: string): HTMLButtonElement {
+    const found = Array.from(el().querySelectorAll('button')).find((button) =>
+      (button.textContent ?? '').trim().startsWith(label),
+    );
+    if (found === undefined) {
+      throw new Error(`No ${label} toggle`);
+    }
+    return found;
+  }
+
+  function resizeTo(width: number): void {
+    setWidth(width);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+  }
+
+  function pressEscape(): void {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+  }
+
+  function backdrop(): Element | null {
+    return el().querySelector('.fixed.inset-0.z-40');
+  }
+
+  afterEach(() => {
+    setWidth(originalWidth);
+  });
+
+  it('labels the toggles and starts with both drawers closed', () => {
+    create(800);
+
+    expect(toggle('Indicators').getAttribute('aria-expanded')).toBe('false');
+    expect(toggle('Evidence').getAttribute('aria-expanded')).toBe('false');
+    expect(toggle('Evidence').textContent).toContain('Evidence (0)');
+    expect(toggle('Indicators').getAttribute('aria-controls')).toBe('indicator-tree-panel');
+    expect(toggle('Evidence').getAttribute('aria-controls')).toBe('indicator-evidence-panel');
+    expect(backdrop()).toBeNull();
+  });
+
+  it('opens the tree as a drawer below the lg breakpoint', () => {
+    create(800);
+
+    toggle('Indicators').click();
+    fixture.detectChanges();
+
+    expect(toggle('Indicators').getAttribute('aria-expanded')).toBe('true');
+    expect(el().querySelector('button[aria-label="Close indicators"]')).not.toBeNull();
+    expect(backdrop()).not.toBeNull();
+  });
+
+  it('closes the open drawer with Escape and returns focus to its toggle', () => {
+    create(800);
+    toggle('Indicators').click();
+    fixture.detectChanges();
+
+    pressEscape();
+
+    expect(toggle('Indicators').getAttribute('aria-expanded')).toBe('false');
+    expect(backdrop()).toBeNull();
+    expect(document.activeElement).toBe(toggle('Indicators'));
+  });
+
+  it('closes the drawer from its close button and from the backdrop', () => {
+    create(800);
+    toggle('Evidence').click();
+    fixture.detectChanges();
+    (el().querySelector('button[aria-label="Close evidence"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(toggle('Evidence').getAttribute('aria-expanded')).toBe('false');
+
+    toggle('Evidence').click();
+    fixture.detectChanges();
+    (backdrop() as HTMLElement).click();
+    fixture.detectChanges();
+    expect(toggle('Evidence').getAttribute('aria-expanded')).toBe('false');
+    expect(backdrop()).toBeNull();
+  });
+
+  it('keeps only one drawer open at a time', () => {
+    create(800);
+
+    toggle('Indicators').click();
+    fixture.detectChanges();
+    toggle('Evidence').click();
+    fixture.detectChanges();
+
+    expect(toggle('Indicators').getAttribute('aria-expanded')).toBe('false');
+    expect(toggle('Evidence').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('uses a drawer for the evidence panel between lg and xl', () => {
+    create(1100);
+
+    toggle('Evidence').click();
+    fixture.detectChanges();
+
+    expect(el().querySelector('button[aria-label="Close evidence"]')).not.toBeNull();
+    expect(backdrop()).not.toBeNull();
+  });
+
+  it('shows neither drawer chrome nor a backdrop when both panels fit inline', () => {
+    create(1400);
+
+    toggle('Evidence').click();
+    toggle('Indicators').click();
+    fixture.detectChanges();
+
+    expect(el().querySelector('button[aria-label="Close evidence"]')).toBeNull();
+    expect(el().querySelector('button[aria-label="Close indicators"]')).toBeNull();
+    expect(backdrop()).toBeNull();
+  });
+
+  it('closes an open drawer when the window grows past its breakpoint', () => {
+    create(800);
+    toggle('Indicators').click();
+    fixture.detectChanges();
+
+    resizeTo(1400);
+
+    expect(toggle('Indicators').getAttribute('aria-expanded')).toBe('false');
+    expect(backdrop()).toBeNull();
+  });
+
+  it('closes the tree drawer once another indicator is opened', () => {
+    create(800);
+    toggle('Indicators').click();
+    fixture.detectChanges();
+
+    fixture.debugElement.injector.get(IndicatorStateService).selectIndicator('A.1.1.2');
+    fixture.detectChanges();
+
+    expect(toggle('Indicators').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps one main landmark and a labelled evidence region', () => {
+    create(800);
+
+    expect(el().querySelectorAll('main').length).toBe(1);
+    expect(el().querySelector('aside[aria-label="Evidence"]')).not.toBeNull();
+  });
+
+  it('has no detectable accessibility violations with a drawer open', async () => {
+    create(800);
+    toggle('Indicators').click();
+    fixture.detectChanges();
+
+    const results = await axe.run(el(), {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+  });
+
+  it('has no detectable accessibility violations at a wide width', async () => {
+    create(1400);
+
+    const results = await axe.run(el(), {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+  });
+});
+
+describe('DashboardPage without a project id', () => {
+  it('says the project is unavailable instead of loading forever', () => {
+    TestBed.configureTestingModule({
+      imports: [DashboardPage],
+      providers: [
+        provideHttpClient(),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) } } },
+      ],
+    });
+    const fixture = TestBed.createComponent(DashboardPage);
+    fixture.detectChanges();
+    const text = ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+
+    expect(text).toContain("This project isn't available.");
+    expect(text).not.toContain('Loading indicators…');
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('main').length).toBe(1);
   });
 });

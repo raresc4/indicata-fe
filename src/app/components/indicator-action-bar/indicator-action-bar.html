@@ -2,9 +2,9 @@
   <div class="flex items-center gap-2">
     <button
       type="button"
-      class="text-on-surface bg-surface-container-low border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 focus-visible:ring-offset-surface inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+      class="text-on-surface bg-surface-container-low border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 focus-visible:ring-offset-surface inline-flex items-center gap-1.5 min-h-10 rounded-md border px-4 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       [disabled]="nav.prevCode === null"
-      (click)="state.goPrev()"
+      (click)="onPrev()"
     >
       <svg
         width="14"
@@ -29,9 +29,9 @@
 
     <button
       type="button"
-      class="text-on-surface bg-surface-container-low border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 focus-visible:ring-offset-surface inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+      class="text-on-surface bg-surface-container-low border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 focus-visible:ring-offset-surface inline-flex items-center gap-1.5 min-h-10 rounded-md border px-4 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       [disabled]="nav.nextCode === null"
-      (click)="state.goNext()"
+      (click)="onNext()"
     >
       @if (nav.nextCode !== null) {
         Next ({{ nav.nextCode }})

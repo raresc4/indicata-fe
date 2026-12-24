@@ -29,7 +29,6 @@ describe('buildIndicatorTree', () => {
     const domainA = tree[0];
     expect(domainA.label).toBe('Domeniul A');
     expect(domainA.total).toBe(3);
-    expect(domainA.reviewed).toBe(0);
     expect(domainA.criteria.map((criterion) => criterion.id)).toEqual([
       'criterion-a1',
       'criterion-a2',
@@ -43,16 +42,16 @@ describe('buildIndicatorTree', () => {
     expect(tree[0].criteria[0].indicators[0].status).toBe('draft');
     expect(tree[0].criteria[0].indicators[1].status).toBe('empty');
     expect(tree[0].criteria[1].indicators[0].status).toBe('empty');
-    expect(tree[1].criteria[0].indicators[0].status).toBe('empty');
+    expect(tree[1].criteria[0].indicators[0].status).toBe('failed');
   });
 });
 
 describe('backendStatusToTreeStatus', () => {
-  it('maps ready to draft and everything else to empty', () => {
+  it('maps ready to draft, failed to failed and everything else to empty', () => {
     expect(backendStatusToTreeStatus('ready')).toBe('draft');
     expect(backendStatusToTreeStatus('empty')).toBe('empty');
     expect(backendStatusToTreeStatus('generating')).toBe('empty');
-    expect(backendStatusToTreeStatus('failed')).toBe('empty');
+    expect(backendStatusToTreeStatus('failed')).toBe('failed');
   });
 });
 

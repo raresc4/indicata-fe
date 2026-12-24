@@ -3,11 +3,16 @@
     <app-indicator-editor-toolbar
       [code]="indicator.code"
       [viewToken]="view.token"
+      [failed]="indicator.status === 'failed'"
       (save)="onSave()"
     />
 
     <div class="flex flex-1 flex-col items-center overflow-y-auto">
-      <div class="my-6 w-full max-w-[760px] px-4 pb-24">
+      <div class="my-6 w-full max-w-[760px] px-4 pb-24" [attr.aria-busy]="view.loading">
+        @if (view.loadFailure; as failure) {
+          <app-load-failure-alert class="mb-4" [failure]="failure" (retry)="onRetryLoad()" />
+        }
+
         @if (generationFailure$ | async; as failure) {
           <div
             role="alert"
@@ -48,9 +53,7 @@
           </div>
         }
 
-        @if (view.token !== 'empty' && view.token !== 'generating') {
-          <app-indicator-editor-header [code]="indicator.code" [title]="indicator.title" />
-        }
+        <app-indicator-editor-header [code]="indicator.code" [title]="indicator.title" />
 
         @switch (view.token) {
           @case ('generating') {
@@ -107,7 +110,15 @@
     <app-indicator-action-bar />
   } @else {
     <div class="flex flex-1 items-center justify-center p-12">
-      @if (projectEmpty$ | async) {
+      @if (view.loadFailure; as failure) {
+        <app-load-failure-alert
+          class="w-full max-w-md"
+          [failure]="failure"
+          (retry)="onRetryLoad()"
+        />
+      } @else if (view.loading) {
+        <p class="text-on-surface-variant text-sm" role="status">Loading…</p>
+      } @else if (projectEmpty$ | async) {
         <p class="text-on-surface-variant text-sm">
           This project has no indicators yet. Only the doctorate catalog is available.
         </p>

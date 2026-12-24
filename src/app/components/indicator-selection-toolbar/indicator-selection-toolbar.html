@@ -2,9 +2,10 @@
   <div
     role="toolbar"
     aria-label="Text selection actions"
-    class="bg-inverse-surface text-inverse-on-surface fixed z-50 flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs shadow-xl"
+    class="bg-inverse-surface text-inverse-on-surface fixed z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs shadow-xl"
     [style.top.px]="pos.top"
     [style.left.px]="pos.left"
+    (mousedown)="$event.preventDefault()"
   >
     <button
       type="button"

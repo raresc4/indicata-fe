@@ -5,7 +5,7 @@
       [attr.aria-expanded]="expanded()"
       [attr.aria-controls]="regionId()"
       [id]="headerId()"
-      class="text-on-surface-variant hover:text-on-surface focus-visible:ring-primary/50 flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] font-bold tracking-wider uppercase transition focus-visible:ring-2 focus-visible:outline-none"
+      class="text-on-surface-variant hover:text-on-surface focus-visible:ring-primary/50 flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs font-bold tracking-wider uppercase transition focus-visible:ring-2 focus-visible:outline-none"
       (click)="toggle.emit(domain().id)"
     >
       <span class="flex min-w-0 items-center gap-1.5">
@@ -26,8 +26,8 @@
         </svg>
         <span class="truncate">{{ domain().label }}</span>
       </span>
-      <span class="text-on-surface-variant shrink-0 font-mono text-[10px] font-normal">
-        {{ domain().reviewed }}/{{ domain().total }}
+      <span class="text-on-surface-variant shrink-0 font-mono text-xs font-normal">
+        {{ domain().total }}
       </span>
     </button>
   </h3>
@@ -40,7 +40,7 @@
       class="border-outline-variant mt-1 ml-2.5 space-y-0.5 border-l pl-2"
     >
       @for (criterion of domain().criteria; track criterion.id) {
-        <p class="text-on-surface-variant m-0 px-2 py-1 text-[11px] font-medium">
+        <p class="text-on-surface-variant m-0 px-2 py-1 text-xs font-medium">
           {{ criterion.label }}
         </p>
         @for (row of criterion.indicators; track row.code) {

@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { INDICATOR_A111_CONTENT, INDICATOR_A111_VERSIONS } from '../../mocks/indicator-a111.mock';
 import {
@@ -15,6 +15,7 @@ import { stubIndicatorApi } from '../../mocks/indicator-api.stub';
 import { Indicator } from '../../models/indicator.model';
 import { IndicatorApiService, IndicatorDetail } from '../../services/indicator-api.service';
 import { IndicatorStateService } from '../../services/indicator-state.service';
+import { UnsavedChangesGuard } from '../../services/unsaved-changes-guard';
 import { IndicatorEditor } from './indicator-editor';
 
 const BASE_INDICATOR: Indicator = {
@@ -43,7 +44,12 @@ describe('IndicatorEditor', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [IndicatorEditor],
-      providers: [provideHttpClient(), provideRouter([]), IndicatorStateService],
+      providers: [
+        provideHttpClient(),
+        provideRouter([]),
+        IndicatorStateService,
+        UnsavedChangesGuard,
+      ],
     });
     stubIndicatorApi(TestBed.inject(IndicatorApiService));
     state = TestBed.inject(IndicatorStateService);
@@ -209,7 +215,12 @@ describe('IndicatorEditor generation failures', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [IndicatorEditor],
-      providers: [provideHttpClient(), provideRouter([]), IndicatorStateService],
+      providers: [
+        provideHttpClient(),
+        provideRouter([]),
+        IndicatorStateService,
+        UnsavedChangesGuard,
+      ],
     });
     stubIndicatorApi(TestBed.inject(IndicatorApiService));
     state = TestBed.inject(IndicatorStateService);
@@ -289,6 +300,118 @@ describe('IndicatorEditor generation failures', () => {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
     });
 
+    expect(results.violations).toEqual([]);
+  });
+});
+
+describe('IndicatorEditor load states', () => {
+  let state: IndicatorStateService;
+  let api: IndicatorApiService;
+
+  const READY: IndicatorDetail = {
+    indicator: { ...BASE_INDICATOR, status: 'ready' },
+    content: INDICATOR_A111_CONTENT,
+    sources: [],
+    versions: INDICATOR_A111_VERSIONS,
+    currentVersionId: INDICATOR_A111_VERSIONS[0].id,
+    currentVersionContent: INDICATOR_A111_CONTENT,
+  };
+
+  function text(fixture: ReturnType<typeof render>): string {
+    return (fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ');
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [IndicatorEditor],
+      providers: [
+        provideHttpClient(),
+        provideRouter([]),
+        IndicatorStateService,
+        UnsavedChangesGuard,
+      ],
+    });
+    api = TestBed.inject(IndicatorApiService);
+    stubIndicatorApi(api);
+    state = TestBed.inject(IndicatorStateService);
+    state.loadTree('project-1');
+  });
+
+  it('shows a loading message and marks nothing busy once the indicator has loaded', () => {
+    const pending = new Subject<IndicatorDetail>();
+    api.getIndicatorDetail = () => pending.asObservable();
+    state.selectIndicator('A.1.1.1');
+    const fixture = render();
+
+    expect(text(fixture)).toContain('Loading…');
+    expect(text(fixture)).not.toContain('Select an indicator to begin.');
+
+    pending.next(READY);
+    pending.complete();
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toContain('Loading…');
+    expect(fixture.nativeElement.querySelector('app-indicator-draft-view')).not.toBeNull();
+  });
+
+  it('shows an alert with Retry when the first indicator cannot be loaded', () => {
+    api.getIndicatorDetail = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    state.selectIndicator('A.1.1.1');
+    const fixture = render();
+
+    const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
+    expect(alert.textContent).toContain("Couldn't load this indicator.");
+
+    api.getIndicatorDetail = () => of(READY);
+    (alert.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-indicator-draft-view')).not.toBeNull();
+  });
+
+  it('keeps the open indicator and shows the alert above it when opening another one fails', () => {
+    api.getIndicatorDetail = () => of(READY);
+    state.selectIndicator('A.1.1.1');
+    const fixture = render();
+    api.getIndicatorDetail = () => throwError(() => new HttpErrorResponse({ status: 404 }));
+
+    state.selectIndicator('A.1.1.2');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain("This indicator isn't available.");
+    expect(fixture.nativeElement.querySelector('app-indicator-draft-view')).not.toBeNull();
+  });
+
+  it('reports a failed version load as a load problem, not a save problem', () => {
+    api.getIndicatorDetail = () => of(READY);
+    state.selectIndicator('A.1.1.1');
+    const fixture = render();
+    api.getVersion = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+
+    state.loadVersion('ver-older');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain("Couldn't load this version.");
+    expect(text(fixture)).not.toContain("Couldn't save your changes.");
+  });
+
+  it('does not show tree failures inside the editor', () => {
+    api.getProjectIndicators = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    state.loadTree('project-1');
+    const fixture = render();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('has no detectable accessibility violations with the load alert shown', async () => {
+    api.getIndicatorDetail = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    state.selectIndicator('A.1.1.1');
+    const fixture = render();
+
+    const results = await axe.run(fixture.nativeElement as HTMLElement, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
     expect(results.violations).toEqual([]);
   });
 });

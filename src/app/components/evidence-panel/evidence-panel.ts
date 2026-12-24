@@ -7,6 +7,7 @@ import { combineLatest, map } from 'rxjs';
 import { EvidenceTab } from '../../models/indicator-screen-state.model';
 import { citationCount } from '../../services/indicator-selectors';
 import { IndicatorStateService } from '../../services/indicator-state.service';
+import { UnsavedChangesGuard } from '../../services/unsaved-changes-guard';
 import { SourceCard } from '../source-card/source-card';
 import { VersionDiffView } from '../version-diff-view/version-diff-view';
 import { VersionRow } from '../version-row/version-row';
@@ -23,12 +24,14 @@ const TAB_ORDER: readonly EvidenceTab[] = ['sources', 'versions', 'diff'];
   selector: 'app-evidence-panel',
   imports: [AsyncPipe, MatTabsModule, RouterLink, SourceCard, VersionRow, VersionDiffView],
   host: {
-    class: 'bg-surface border-outline-variant flex w-96 shrink-0 flex-col border-l',
+    class: 'flex min-h-0 w-full flex-1 flex-col',
   },
+  styleUrl: './evidence-panel.scss',
   templateUrl: './evidence-panel.html',
 })
 export class EvidencePanel {
   protected readonly state = inject(IndicatorStateService);
+  private readonly unsavedChanges = inject(UnsavedChangesGuard);
 
   protected readonly sources$ = this.state.state$.pipe(map((screen) => screen.sources));
   protected readonly selectedSourceId$ = this.state.selectedSourceId$;
@@ -62,6 +65,13 @@ export class EvidencePanel {
     if (tab !== undefined) {
       this.state.setEvidenceTab(tab);
     }
+  }
+
+  protected onLoadVersion(versionId: string): void {
+    if (this.state.snapshot.activeVersionId === versionId) {
+      return;
+    }
+    this.unsavedChanges.run(() => this.state.loadVersion(versionId));
   }
 
   protected isSelected(versionId: string, selection: readonly string[] | null): boolean {

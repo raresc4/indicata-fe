@@ -4,7 +4,6 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
   {
     id: 'domain-a',
     label: 'Domeniul A · Capacitate',
-    reviewed: 6,
     total: 12,
     criteria: [
       {
@@ -19,12 +18,12 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'A.1.1.2',
             title: 'Funcționarea structurilor de conducere',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'A.1.2.1',
             title: 'Spații didactice și infrastructură IT',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'A.1.2.2',
@@ -40,12 +39,12 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'A.2.1.1',
             title: 'Laboratoare de cercetare doctorală',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'A.2.1.2',
             title: 'Echipamente și platforme experimentale',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'A.2.2.1',
@@ -66,12 +65,12 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'A.3.1.1',
             title: 'Calificarea conducătorilor de doctorat',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'A.3.1.2',
             title: 'Raportul doctoranzi per conducător',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'A.3.2.1',
@@ -90,7 +89,6 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
   {
     id: 'domain-b',
     label: 'Domeniul B · Eficacitate',
-    reviewed: 8,
     total: 18,
     criteria: [
       {
@@ -100,17 +98,17 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'B.1.1.1',
             title: 'Planul de învățământ al programului doctoral',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'B.1.1.2',
             title: 'Relevanța disciplinelor avansate',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'B.1.2.1',
             title: 'Programul de pregătire bazat pe studii universitare',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'B.1.2.2',
@@ -136,17 +134,17 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'B.2.1.1',
             title: 'Publicații științifice ale doctoranzilor',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'B.2.1.2',
             title: 'Participarea la conferințe de specialitate',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'B.2.2.1',
             title: 'Rata de finalizare a tezelor de doctorat',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'B.2.2.2',
@@ -172,12 +170,12 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'B.3.1.1',
             title: 'Granturi și contracte de cercetare active',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'B.3.1.2',
             title: 'Colaborări cu mediul socio-economic',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'B.3.2.1',
@@ -206,7 +204,6 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
   {
     id: 'domain-c',
     label: 'Domeniul C · Management',
-    reviewed: 5,
     total: 9,
     criteria: [
       {
@@ -216,17 +213,17 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'C.1.1.1',
             title: 'Structuri și politici pentru asigurarea calității',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'C.1.1.2',
             title: 'Proceduri de evaluare periodică internă',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'C.1.2.1',
             title: 'Mecanisme de feedback de la doctoranzi',
-            status: 'review',
+            status: 'empty',
           },
         ],
       },
@@ -237,7 +234,7 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'C.2.1.1',
             title: 'Informații publice despre programele doctorale',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'C.2.1.2',
@@ -258,7 +255,7 @@ export const INDICATORS_TREE: readonly IndicatorDomain[] = [
           {
             code: 'C.3.1.1',
             title: 'Planuri de măsuri corective și preventive',
-            status: 'review',
+            status: 'empty',
           },
           {
             code: 'C.3.1.2',

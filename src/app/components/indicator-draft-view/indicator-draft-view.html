@@ -12,6 +12,7 @@
     class="border-outline-variant bg-surface-container fixed z-50 flex min-w-44 flex-col rounded-lg border p-1 text-sm shadow-xl"
     [style.top.px]="menu.top"
     [style.left.px]="menu.left"
+    (keydown)="onMenuKeydown($event)"
   >
     @if (menu.kind === 'unsourced') {
       <button

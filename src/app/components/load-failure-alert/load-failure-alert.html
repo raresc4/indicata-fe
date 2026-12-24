@@ -1,0 +1,15 @@
+<div
+  role="alert"
+  class="border-error/40 bg-error-container text-on-error-container flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+>
+  <span class="min-w-0 break-words">{{ message() }}</span>
+  @if (retryable()) {
+    <button
+      type="button"
+      class="border-error/50 hover:bg-error/10 focus-visible:ring-error/50 shrink-0 rounded-md border px-3 py-1 text-xs font-semibold transition focus-visible:ring-2 focus-visible:outline-none"
+      (click)="retry.emit()"
+    >
+      Retry
+    </button>
+  }
+</div>

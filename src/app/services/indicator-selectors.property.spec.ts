@@ -8,7 +8,7 @@ import { adjacentCode, filterTree, flattenRows } from './indicator-selectors';
 const statusArb: fc.Arbitrary<IndicatorTreeStatus> = fc.constantFrom<IndicatorTreeStatus>(
   'empty',
   'draft',
-  'review',
+  'failed',
 );
 
 const allCodes = flattenRows(INDICATORS_TREE).map((row) => row.code);

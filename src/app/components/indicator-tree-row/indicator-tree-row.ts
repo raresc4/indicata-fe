@@ -19,10 +19,10 @@ const STATUS_PRESENTATION: Record<IndicatorTreeStatus, StatusPresentation> = {
     dot: 'bg-primary',
     badge: 'text-primary',
   },
-  review: {
-    label: 'Review',
-    dot: 'bg-warning',
-    badge: 'text-warning',
+  failed: {
+    label: 'Failed',
+    dot: 'bg-error',
+    badge: 'text-error',
   },
 };
 
@@ -31,11 +31,11 @@ const STATUS_PRESENTATION: Record<IndicatorTreeStatus, StatusPresentation> = {
   host: {
     role: 'button',
     class:
-      'focus-visible:ring-primary/50 group flex cursor-pointer items-start gap-2 rounded px-2.5 py-1.5 text-xs transition focus-visible:ring-2 focus-visible:outline-none',
+      'focus-visible:ring-primary/50 group flex cursor-pointer items-start gap-2 rounded border-l-2 px-2.5 py-1.5 text-xs transition focus-visible:ring-2 focus-visible:outline-none',
     '[class.bg-primary-container]': 'active()',
     '[class.text-on-primary-container]': 'active()',
-    '[class.border-l-2]': 'active()',
     '[class.border-primary]': 'active()',
+    '[class.border-transparent]': '!active()',
     '[class.text-on-surface-variant]': '!active()',
     '[class.hover:bg-surface-container]': '!active()',
     '[attr.aria-current]': 'active() ? "true" : null',

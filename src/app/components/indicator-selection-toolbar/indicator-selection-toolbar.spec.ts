@@ -106,6 +106,111 @@ describe('IndicatorSelectionToolbar', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="toolbar"]')).toBeNull();
   });
 
+  function showToolbar(): ReturnType<typeof render> {
+    const fixture = render();
+    selectAll();
+    fixture.componentInstance.sync();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function toolbarElement(fixture: ReturnType<typeof render>): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector('[role="toolbar"]');
+  }
+
+  it('keeps the editor focused when a toolbar button is pressed', () => {
+    const fixture = showToolbar();
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+    toolbarElement(fixture)?.querySelector('button')?.dispatchEvent(press);
+
+    expect(press.defaultPrevented).toBe(true);
+  });
+
+  it('centres on the selection and stays inside a narrow viewport', () => {
+    const original = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true, writable: true });
+    vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue({
+      top: 200,
+      bottom: 220,
+      left: 5,
+      right: 5,
+    });
+    const fixture = showToolbar();
+
+    const bar = toolbarElement(fixture) as HTMLElement;
+    expect(bar.classList.contains('-translate-x-1/2')).toBe(true);
+    expect(bar.style.left).toBe('198px');
+    expect(bar.style.top).toBe('152px');
+
+    vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue({
+      top: 200,
+      bottom: 220,
+      left: 5000,
+      right: 5000,
+    });
+    fixture.componentInstance.sync();
+    fixture.detectChanges();
+    expect((toolbarElement(fixture) as HTMLElement).style.left).toBe('202px');
+
+    Object.defineProperty(window, 'innerWidth', {
+      value: original,
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it('never positions the toolbar above the viewport', () => {
+    vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue({
+      top: 10,
+      bottom: 30,
+      left: 500,
+      right: 500,
+    });
+    const fixture = showToolbar();
+
+    expect((toolbarElement(fixture) as HTMLElement).style.top).toBe('8px');
+  });
+
+  it('hides when the page or a scroll container scrolls', () => {
+    const fixture = showToolbar();
+    expect(toolbarElement(fixture)).not.toBeNull();
+
+    document.body.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(toolbarElement(fixture)).toBeNull();
+  });
+
+  it('hides when the window is resized', () => {
+    const fixture = showToolbar();
+
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+
+    expect(toolbarElement(fixture)).toBeNull();
+  });
+
+  it('owns focus targets inside itself and inside its citation menu only', () => {
+    const fixture = showToolbar();
+    const inside = toolbarElement(fixture)?.querySelector('button') as HTMLElement;
+    const panel = document.createElement('div');
+    panel.className = 'mat-mdc-menu-panel';
+    const menuItem = document.createElement('button');
+    panel.appendChild(menuItem);
+    document.body.appendChild(panel);
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+
+    expect(fixture.componentInstance.owns(inside)).toBe(true);
+    expect(fixture.componentInstance.owns(menuItem)).toBe(true);
+    expect(fixture.componentInstance.owns(outside)).toBe(false);
+    expect(fixture.componentInstance.owns(null)).toBe(false);
+
+    panel.remove();
+    outside.remove();
+  });
+
   it('has no detectable accessibility violations', async () => {
     const fixture = render();
     selectAll();

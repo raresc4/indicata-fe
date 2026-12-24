@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
+
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
   {
@@ -25,6 +27,7 @@ export const routes: Routes = [
   },
   {
     path: 'project/:projectId/indicators',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./components/dashboard-page/dashboard-page').then((m) => m.DashboardPage),
   },

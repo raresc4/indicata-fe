@@ -27,18 +27,18 @@ function create(
   return fixture;
 }
 
-function buttonByLabel(
+function buttonByName(
   fixture: ReturnType<typeof TestBed.createComponent<VersionRow>>,
-  fragment: string,
+  name: string,
 ): HTMLButtonElement {
   const buttons = Array.from(
     fixture.nativeElement.querySelectorAll('button'),
   ) as HTMLButtonElement[];
-  const match = buttons.find((button) =>
-    (button.getAttribute('aria-label') ?? '').includes(fragment),
+  const match = buttons.find(
+    (button) => (button.textContent ?? '').replace(/\s+/g, ' ').trim() === name,
   );
   if (match === undefined) {
-    throw new Error(`No button matching "${fragment}"`);
+    throw new Error(`No button named "${name}"`);
   }
   return match;
 }
@@ -53,7 +53,7 @@ describe('VersionRow', () => {
     const text = (fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ');
     expect(text).toContain('v4');
     expect(text).toContain('Edited');
-    expect(text).toContain('2024');
+    expect(text).toContain('May 2024');
     expect(text).not.toContain('2024-05-14T09:46');
   });
 
@@ -83,25 +83,40 @@ describe('VersionRow', () => {
     expect((fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ')).toContain('A');
   });
 
-  it('renders a Select button and emits load with the version id when activated', () => {
+  it('renders a View button and emits load with the version id when activated', () => {
     const fixture = create(VERSION, false, '');
     const emitted = vi.fn();
     fixture.componentInstance.load.subscribe(emitted);
 
-    const selectButton = buttonByLabel(fixture, 'Load version 4');
-    expect((selectButton.textContent ?? '').trim()).toContain('Select');
-    selectButton.click();
+    buttonByName(fixture, 'View version 4').click();
 
     expect(emitted).toHaveBeenCalledWith('ver-a111-v4');
   });
 
-  it('reflects the active version through the Select button label and aria-pressed', () => {
+  it('reflects the active version through the Viewing button text and aria-pressed', () => {
     const fixture = create(VERSION, false, '', true);
-    const viewingButton = buttonByLabel(fixture, 'Currently viewing version 4');
+    const viewingButton = buttonByName(fixture, 'Viewing version 4');
     expect(viewingButton.getAttribute('aria-pressed')).toBe('true');
-    expect((viewingButton.textContent ?? '').trim()).toContain('Viewing');
     expect(viewingButton.classList.contains('bg-primary')).toBe(true);
     expect(viewingButton.classList.contains('hover:bg-primary/90')).toBe(true);
+  });
+
+  it('keeps the Compare button name stable and shows the selection through aria-pressed', () => {
+    const idle = create(VERSION, false, '');
+    const picked = create(VERSION, true, 'A');
+
+    expect(buttonByName(idle, 'Compare version 4').getAttribute('aria-pressed')).toBe('false');
+    expect(buttonByName(picked, 'Compare version 4').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('names its buttons from their visible text instead of a separate aria-label', () => {
+    const fixture = create(VERSION, false, '');
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('button'),
+    ) as HTMLButtonElement[];
+
+    expect(buttons.length).toBe(2);
+    expect(buttons.every((button) => !button.hasAttribute('aria-label'))).toBe(true);
   });
 
   it('has no detectable accessibility violations', async () => {

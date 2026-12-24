@@ -12,7 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Editor } from '@tiptap/core';
-import { Subject, debounceTime } from 'rxjs';
+import { Subject, debounceTime, fromEvent } from 'rxjs';
 
 import { IndicatorContent } from '../../models/indicator-content.model';
 import { EditorDoc, fromEditorDoc, toEditorDoc } from '../../services/indicator-editor-model';
@@ -42,8 +42,10 @@ function scrollElementIntoView(element: Element): void {
   imports: [IndicatorSelectionToolbar],
   styleUrl: './indicator-draft-view.scss',
   host: {
-    class: 'border-outline-variant bg-surface block rounded-xl border p-8 sm:p-12',
+    class: 'border-outline-variant bg-surface block rounded-lg border p-5 sm:p-8 lg:p-12',
     '(document:keydown.escape)': 'dismissMarkerMenu()',
+    '(document:click)': 'onDocumentClick($event)',
+    '(window:resize)': 'closeMarkerMenu()',
   },
   templateUrl: './indicator-draft-view.html',
 })
@@ -63,19 +65,24 @@ export class IndicatorDraftView {
 
   private editor: Editor | null = null;
   private applyingProgrammatic = false;
+  private pendingEdit = false;
   private lastEmittedContent: IndicatorContent | null = null;
   private activeMarker: HTMLElement | null = null;
   private readonly updates = new Subject<void>();
 
   constructor() {
-    this.updates.pipe(debounceTime(600), takeUntilDestroyed()).subscribe(() => {
-      const editor = this.editor;
-      if (editor === null) {
-        return;
-      }
-      const edited = fromEditorDoc(editor.getJSON() as unknown as EditorDoc);
-      this.lastEmittedContent = edited;
-      this.state.applyEdit(edited);
+    this.updates
+      .pipe(debounceTime(600), takeUntilDestroyed())
+      .subscribe(() => this.applyPendingEdit());
+
+    this.state.flushRequests$.pipe(takeUntilDestroyed()).subscribe(() => this.applyPendingEdit());
+
+    fromEvent(document, 'scroll', { capture: true, passive: true })
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.closeMarkerMenu());
+
+    effect(() => {
+      this.markerMenuEl()?.nativeElement.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     });
 
     this.state.selectedSourceId$
@@ -96,6 +103,7 @@ export class IndicatorDraftView {
         this.lastEmittedContent = null;
         return;
       }
+      this.pendingEdit = false;
       this.applyingProgrammatic = true;
       editor.commands.setContent(toEditorDoc(next) as unknown as Record<string, unknown>);
       this.applyingProgrammatic = false;
@@ -104,6 +112,17 @@ export class IndicatorDraftView {
     });
 
     this.destroyRef.onDestroy(() => this.teardown());
+  }
+
+  private applyPendingEdit(): void {
+    const editor = this.editor;
+    if (editor === null || !this.pendingEdit) {
+      return;
+    }
+    this.pendingEdit = false;
+    const edited = fromEditorDoc(editor.getJSON() as unknown as EditorDoc);
+    this.lastEmittedContent = edited;
+    this.state.applyEdit(edited);
   }
 
   private createEditor(): void {
@@ -120,11 +139,17 @@ export class IndicatorDraftView {
       if (this.applyingProgrammatic) {
         return;
       }
+      this.pendingEdit = true;
+      this.state.markDirty();
       this.updates.next();
     });
     editor.on('selectionUpdate', () => this.syncToolbar());
     editor.on('transaction', () => this.syncToolbar());
-    editor.on('blur', () => this.toolbar()?.dismiss());
+    editor.on('blur', ({ event }) => {
+      if (!this.toolbar()?.owns(event.relatedTarget)) {
+        this.toolbar()?.dismiss();
+      }
+    });
     editor.view.dom.addEventListener('click', this.onPointer);
     editor.view.dom.addEventListener('keydown', this.onKeydown);
     this.editor = editor;
@@ -230,10 +255,61 @@ export class IndicatorDraftView {
     this.activeMarker = marker;
     this.markerMenu.set({ kind, pos, top: rect.bottom + 4, left: rect.left });
     event.preventDefault();
-    const menu = this.markerMenuEl();
-    if (menu !== undefined) {
-      menu.nativeElement.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }
+
+  protected onDocumentClick(event: Event): void {
+    if (this.markerMenu() === null) {
+      return;
     }
+    const target = event.target;
+    if (!(target instanceof Node)) {
+      return;
+    }
+    if (
+      this.markerMenuEl()?.nativeElement.contains(target) ||
+      this.activeMarker?.contains(target)
+    ) {
+      return;
+    }
+    this.closeMarkerMenu();
+  }
+
+  protected onMenuKeydown(event: KeyboardEvent): void {
+    const menu = this.markerMenuEl()?.nativeElement;
+    if (menu === undefined) {
+      return;
+    }
+    const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const index = items.findIndex((item) => item === document.activeElement);
+    const last = items.length - 1;
+    switch (event.key) {
+      case 'ArrowDown':
+        items[index >= last ? 0 : index + 1]?.focus();
+        break;
+      case 'ArrowUp':
+        items[index <= 0 ? last : index - 1]?.focus();
+        break;
+      case 'Home':
+        items[0]?.focus();
+        break;
+      case 'End':
+        items[last]?.focus();
+        break;
+      case 'Tab':
+        this.dismissMarkerMenu();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  }
+
+  protected closeMarkerMenu(): void {
+    if (this.markerMenu() === null) {
+      return;
+    }
+    this.markerMenu.set(null);
+    this.activeMarker = null;
   }
 
   protected dismissMarkerMenu(): void {

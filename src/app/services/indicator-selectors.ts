@@ -5,18 +5,13 @@ import {
   InlineRun,
   isListBlock,
 } from '../models/indicator-content.model';
+import { LoadFailure } from '../models/indicator-screen-state.model';
 import { IndicatorDomain, IndicatorTreeRow } from '../models/indicator-tree.model';
 import { IndicatorStatus, IndicatorTreeStatus } from '../models/indicator.model';
 
 export type IndicatorViewToken = 'empty' | 'generating' | 'draft';
 
 export type AdjacentDirection = 'prev' | 'next';
-
-export interface IndicatorProgress {
-  readonly reviewed: number;
-  readonly total: number;
-  readonly ratio: number;
-}
 
 export function viewTokenFor(status: IndicatorStatus): IndicatorViewToken {
   switch (status) {
@@ -29,6 +24,22 @@ export function viewTokenFor(status: IndicatorStatus): IndicatorViewToken {
       return 'empty';
     default:
       return 'empty';
+  }
+}
+
+export function isRetryableLoadFailure(failure: LoadFailure): boolean {
+  return failure.kind === 'unknown';
+}
+
+export function describeLoadFailure(failure: LoadFailure): string {
+  const unavailable = failure.kind === 'notFound';
+  switch (failure.target) {
+    case 'tree':
+      return unavailable ? "This project isn't available." : "Couldn't load the indicators.";
+    case 'indicator':
+      return unavailable ? "This indicator isn't available." : "Couldn't load this indicator.";
+    case 'version':
+      return unavailable ? "This version isn't available." : "Couldn't load this version.";
   }
 }
 
@@ -100,14 +111,6 @@ export function unsourcedCount(content: IndicatorContent | null): number {
 
 export function citationCount(content: IndicatorContent | null): number {
   return markCount(content, 'citation');
-}
-
-export function progress(tree: readonly IndicatorDomain[]): IndicatorProgress {
-  const rows = flattenRows(tree);
-  const total = rows.length;
-  const reviewed = rows.filter((row) => row.status === 'review').length;
-  const ratio = total === 0 ? 0 : reviewed / total;
-  return { reviewed, total, ratio };
 }
 
 export function filterTree(

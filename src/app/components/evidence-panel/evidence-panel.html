@@ -1,5 +1,5 @@
 <mat-tab-group
-  class="flex h-full flex-col"
+  class="flex min-h-0 flex-1 flex-col"
   [selectedIndex]="selectedIndex$ | async"
   (selectedIndexChange)="onTabChange($event)"
   mat-stretch-tabs="true"
@@ -23,7 +23,7 @@
           </span>
           @if (summary.unsourced > 0) {
             <span
-              class="bg-warning-container text-on-warning-container border-warning/40 rounded border px-1.5 py-0.5 font-mono text-[10px]"
+              class="bg-warning-container text-on-warning-container border-warning/40 rounded border px-1.5 py-0.5 font-mono text-xs"
             >
               {{ summary.unsourced }} unsourced
             </span>
@@ -32,10 +32,11 @@
       }
 
       <div class="flex-1 space-y-2.5 overflow-y-auto p-3">
+        @let selectedSourceId = selectedSourceId$ | async;
         @for (source of sources$ | async; track source.ref) {
           <app-source-card
             [source]="source"
-            [selected]="source.ref === (selectedSourceId$ | async)"
+            [selected]="source.ref === selectedSourceId"
             (select)="state.selectSource($event)"
           />
         } @empty {
@@ -90,7 +91,7 @@
             Clear ({{ count }}/2)
           </button>
         } @else {
-          <span class="text-on-surface-variant text-[10px]">Pick two to compare</span>
+          <span class="text-on-surface-variant text-xs">Pick two to compare</span>
         }
       </div>
 
@@ -102,7 +103,7 @@
             [active]="version.id === (activeVersionId$ | async)"
             [pickLabel]="pickLabel(version.id, diffSelection$ | async)"
             (select)="state.toggleDiffVersion($event)"
-            (load)="state.loadVersion($event)"
+            (load)="onLoadVersion($event)"
           />
         } @empty {
           <p class="text-on-surface-variant px-2 py-6 text-center text-xs">

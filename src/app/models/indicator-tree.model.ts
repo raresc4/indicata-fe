@@ -15,7 +15,6 @@ export interface IndicatorCriterion {
 export interface IndicatorDomain {
   readonly id: string;
   readonly label: string;
-  readonly reviewed: number;
   readonly total: number;
   readonly criteria: readonly IndicatorCriterion[];
 }

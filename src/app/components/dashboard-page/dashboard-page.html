@@ -2,13 +2,161 @@
   class="bg-background text-on-background flex h-dvh flex-col overflow-hidden antialiased md:flex-row"
 >
   <app-sidebar-nav [projectId]="projectId" />
-  <div class="flex min-h-0 min-w-0 flex-1 overflow-x-auto">
-    <app-indicator-tree />
-    <main class="contents">
-      <app-indicator-editor />
+
+  @if (projectId === null) {
+    <main class="flex min-w-0 flex-1 items-center justify-center p-12">
+      <p class="text-on-surface-variant text-sm">This project isn't available.</p>
     </main>
-    <aside class="contents" aria-label="Evidence">
-      <app-evidence-panel />
-    </aside>
-  </div>
+  } @else {
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div
+        class="border-outline-variant bg-surface flex shrink-0 items-center gap-2 border-b px-3 py-2 xl:hidden"
+      >
+        <button
+          type="button"
+          #treeToggle
+          aria-controls="indicator-tree-panel"
+          [attr.aria-expanded]="treeOpen()"
+          class="text-on-surface bg-surface border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 inline-flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:outline-none lg:hidden"
+          (click)="openTree()"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m3 17 2 2 4-4" />
+            <path d="m3 7 2 2 4-4" />
+            <path d="M13 6h8" />
+            <path d="M13 12h8" />
+            <path d="M13 18h8" />
+          </svg>
+          Indicators
+        </button>
+
+        <button
+          type="button"
+          #evidenceToggle
+          aria-controls="indicator-evidence-panel"
+          [attr.aria-expanded]="evidenceOpen()"
+          class="text-on-surface bg-surface border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 ml-auto inline-flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:outline-none"
+          (click)="openEvidence()"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+            />
+            <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+            <path d="M10 9H8" />
+            <path d="M16 13H8" />
+            <path d="M16 17H8" />
+          </svg>
+          Evidence ({{ (sourceCount$ | async) ?? 0 }})
+        </button>
+      </div>
+
+      <div class="flex min-h-0 min-w-0 flex-1">
+        <div
+          id="indicator-tree-panel"
+          class="bg-surface border-outline-variant flex min-h-0 shrink-0 flex-col border-r lg:w-64 max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:w-80 max-lg:max-w-[85vw] max-lg:transition-[translate,visibility] max-lg:duration-200 motion-reduce:transition-none"
+          [class.max-lg:-translate-x-full]="!treeOpen()"
+          [class.max-lg:invisible]="!treeOpen()"
+          [cdkTrapFocus]="treeOpen() && treeDrawer()"
+          [cdkTrapFocusAutoCapture]="true"
+        >
+          @if (treeOpen() && treeDrawer()) {
+            <div class="border-outline-variant flex shrink-0 items-center justify-end border-b p-1">
+              <button
+                type="button"
+                aria-label="Close indicators"
+                class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex h-10 w-10 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:outline-none"
+                (click)="closeDrawers()"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+          }
+          <app-indicator-tree />
+        </div>
+
+        <main class="flex min-h-0 min-w-0 flex-1 flex-col">
+          <app-indicator-editor />
+        </main>
+
+        <aside
+          id="indicator-evidence-panel"
+          aria-label="Evidence"
+          class="bg-surface border-outline-variant flex min-h-0 shrink-0 flex-col border-l xl:w-80 max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-50 max-xl:w-96 max-xl:max-w-[92vw] max-xl:transition-[translate,visibility] max-xl:duration-200 motion-reduce:transition-none"
+          [class.max-xl:translate-x-full]="!evidenceOpen()"
+          [class.max-xl:invisible]="!evidenceOpen()"
+          [cdkTrapFocus]="evidenceOpen() && evidenceDrawer()"
+          [cdkTrapFocusAutoCapture]="true"
+        >
+          @if (evidenceOpen() && evidenceDrawer()) {
+            <div class="border-outline-variant flex shrink-0 items-center justify-end border-b p-1">
+              <button
+                type="button"
+                aria-label="Close evidence"
+                class="text-on-surface-variant hover:bg-surface-container hover:text-on-surface focus-visible:ring-primary/50 flex h-10 w-10 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:outline-none"
+                (click)="closeDrawers()"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+          }
+          <app-evidence-panel />
+        </aside>
+      </div>
+    </div>
+
+    @if (drawerOpen()) {
+      <div
+        class="bg-on-surface/40 fixed inset-0 z-40"
+        aria-hidden="true"
+        (click)="closeDrawers()"
+      ></div>
+    }
+  }
 </div>

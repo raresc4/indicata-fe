@@ -3,6 +3,8 @@ import {
   EvidenceTab,
   GenerationFailure,
   IndicatorScreenState,
+  LoadFailure,
+  LoadTarget,
   SaveStatus,
 } from '../models/indicator-screen-state.model';
 import { IndicatorSource } from '../models/indicator-source.model';
@@ -30,6 +32,8 @@ export const INITIAL_INDICATOR_SCREEN_STATE: IndicatorScreenState = Object.freez
   saveStatus: 'idle',
   generationFailure: null,
   generationBackup: null,
+  loadFailure: null,
+  indicatorLoading: false,
 });
 
 export interface IndicatorDetailLoad {
@@ -43,6 +47,8 @@ export interface IndicatorDetailLoad {
 
 export type IndicatorAction =
   | { readonly type: 'setTree'; readonly tree: readonly IndicatorDomain[] }
+  | { readonly type: 'loadStarted'; readonly target: LoadTarget }
+  | { readonly type: 'loadFailed'; readonly failure: LoadFailure }
   | { readonly type: 'loadIndicator'; readonly detail: IndicatorDetailLoad }
   | {
       readonly type: 'setFilter';
@@ -67,7 +73,8 @@ export type IndicatorAction =
   | { readonly type: 'generateFailed'; readonly failure: GenerationFailure }
   | { readonly type: 'clearGenerationFailure' }
   | { readonly type: 'finishGenerating'; readonly detail: IndicatorDetailLoad }
-  | { readonly type: 'finishSaveVersion'; readonly detail: IndicatorDetailLoad };
+  | { readonly type: 'finishSaveVersion'; readonly detail: IndicatorDetailLoad }
+  | { readonly type: 'finishCreateVersion'; readonly detail: IndicatorDetailLoad };
 
 export function indicatorReducer(
   state: IndicatorScreenState,
@@ -75,10 +82,20 @@ export function indicatorReducer(
 ): IndicatorScreenState {
   switch (action.type) {
     case 'setTree':
-      return { ...state, tree: action.tree, treeLoaded: true };
+      return { ...state, tree: action.tree, treeLoaded: true, loadFailure: null };
+    case 'loadStarted':
+      return {
+        ...state,
+        loadFailure: null,
+        indicatorLoading: action.target !== 'tree',
+      };
+    case 'loadFailed':
+      return { ...state, loadFailure: action.failure, indicatorLoading: false };
     case 'loadIndicator':
       return {
         ...state,
+        loadFailure: null,
+        indicatorLoading: false,
         activeIndicator: action.detail.indicator,
         activeVersionId: action.detail.currentVersionId,
         currentVersionId: action.detail.currentVersionId,
@@ -113,6 +130,9 @@ export function indicatorReducer(
     case 'loadVersionContent':
       return {
         ...state,
+        loadFailure: null,
+        indicatorLoading: false,
+        saveStatus: 'idle',
         content: action.content,
         sources: action.sources,
         selectedSourceId: null,
@@ -123,13 +143,16 @@ export function indicatorReducer(
         ? state
         : {
             ...state,
+            loadFailure: null,
+            indicatorLoading: false,
+            saveStatus: 'idle',
             content: state.currentVersionContent,
             sources: state.currentVersionSources,
             selectedSourceId: null,
             activeVersionId: state.currentVersionId,
           };
     case 'setSaveStatus':
-      return { ...state, saveStatus: action.status };
+      return state.saveStatus === action.status ? state : { ...state, saveStatus: action.status };
     case 'startGenerating':
       return {
         ...state,
@@ -185,6 +208,19 @@ export function indicatorReducer(
         saveStatus: 'idle',
         generationFailure: null,
         generationBackup: null,
+      };
+    case 'finishCreateVersion':
+      return {
+        ...state,
+        activeIndicator: action.detail.indicator,
+        activeVersionId: action.detail.currentVersionId,
+        currentVersionId: action.detail.currentVersionId,
+        currentVersionContent: action.detail.currentVersionContent,
+        sources: action.detail.sources,
+        currentVersionSources: action.detail.sources,
+        versions: action.detail.versions,
+        selectedSourceId: null,
+        diffSelection: [],
       };
     case 'finishSaveVersion':
       return {

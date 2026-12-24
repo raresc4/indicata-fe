@@ -1,0 +1,30 @@
+<h2 mat-dialog-title>Unsaved changes</h2>
+<mat-dialog-content>
+  <p class="text-on-surface-variant text-sm leading-relaxed">
+    You have changes that haven't been saved. Save them before you continue, or discard them.
+  </p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button
+    type="button"
+    cdkFocusInitial
+    class="text-on-surface bg-surface border-outline-variant hover:bg-surface-container focus-visible:ring-primary/50 rounded-md border px-4 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:outline-none"
+    [mat-dialog-close]="'cancel'"
+  >
+    Cancel
+  </button>
+  <button
+    type="button"
+    class="text-error border-error/50 hover:bg-error/10 focus-visible:ring-error/50 rounded-md border px-4 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:outline-none"
+    [mat-dialog-close]="'discard'"
+  >
+    Discard changes
+  </button>
+  <button
+    type="button"
+    class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:outline-none"
+    [mat-dialog-close]="'save'"
+  >
+    {{ data.saveLabel }}
+  </button>
+</mat-dialog-actions>
