@@ -1,3 +1,4 @@
+import { GenerationBatch, GenerationBatchSummary } from './generation-batch.model';
 import { IndicatorContent } from './indicator-content.model';
 import { IndicatorSource } from './indicator-source.model';
 import { IndicatorDomain } from './indicator-tree.model';
@@ -48,4 +49,8 @@ export interface IndicatorScreenState {
   readonly generationBackup: GenerationBackup | null;
   readonly loadFailure: LoadFailure | null;
   readonly indicatorLoading: boolean;
+  readonly batch: GenerationBatch | null;
+  readonly batchStarting: boolean;
+  readonly batchFailure: string | null;
+  readonly batchSummary: GenerationBatchSummary | null;
 }

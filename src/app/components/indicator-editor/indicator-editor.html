@@ -66,6 +66,7 @@
           }
           @default {
             <app-indicator-empty-view
+              [batchPending]="(activeInBatch$ | async) === true"
               (generate)="onGenerate()"
               (uploadSources)="onUploadSources()"
             />

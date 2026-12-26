@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { Subject, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 
 import { INDICATOR_A111_CONTENT, INDICATOR_A111_VERSIONS } from '../../mocks/indicator-a111.mock';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../../mocks/indicator-content-states.mock';
 import { stubIndicatorApi } from '../../mocks/indicator-api.stub';
 import { Indicator } from '../../models/indicator.model';
+import { GenerationBatchApiService } from '../../services/generation-batch-api.service';
 import { IndicatorApiService, IndicatorDetail } from '../../services/indicator-api.service';
 import { IndicatorStateService } from '../../services/indicator-state.service';
 import { UnsavedChangesGuard } from '../../services/unsaved-changes-guard';
@@ -407,6 +408,83 @@ describe('IndicatorEditor load states', () => {
   it('has no detectable accessibility violations with the load alert shown', async () => {
     api.getIndicatorDetail = () => throwError(() => new HttpErrorResponse({ status: 500 }));
     state.selectIndicator('A.1.1.1');
+    const fixture = render();
+
+    const results = await axe.run(fixture.nativeElement as HTMLElement, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+  });
+});
+
+describe('IndicatorEditor with a running batch', () => {
+  let state: IndicatorStateService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [IndicatorEditor],
+      providers: [
+        provideHttpClient(),
+        provideRouter([]),
+        IndicatorStateService,
+        UnsavedChangesGuard,
+      ],
+    });
+    stubIndicatorApi(TestBed.inject(IndicatorApiService));
+    const batchApi = TestBed.inject(GenerationBatchApiService);
+    batchApi.get = () => of(null);
+    batchApi.start = () =>
+      of({
+        batchId: 'batch-1',
+        active: true,
+        total: 1,
+        queued: 1,
+        running: 0,
+        succeeded: 0,
+        failed: 0,
+        items: [{ indicatorId: 'ind-test', code: 'A.1.1.1', status: 'queued', error: null }],
+      });
+    batchApi.watch = () => NEVER;
+    state = TestBed.inject(IndicatorStateService);
+    state.loadTree('project-1');
+    loadDetail(state, {
+      indicator: { ...BASE_INDICATOR, status: 'empty' },
+      content: INDICATOR_CONTENT_EMPTY,
+      sources: [],
+      versions: [],
+      currentVersionId: null,
+      currentVersionContent: null,
+    });
+  });
+
+  function generateButtons(
+    fixture: ReturnType<typeof TestBed.createComponent<IndicatorEditor>>,
+  ): HTMLButtonElement[] {
+    return (
+      Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]
+    ).filter((button) => /^Generate/.test((button.textContent ?? '').trim()));
+  }
+
+  it('keeps Generate enabled and shows no hint when no batch is running', () => {
+    const fixture = render();
+
+    expect(generateButtons(fixture).every((button) => !button.disabled)).toBe(true);
+    expect(fixture.nativeElement.textContent).not.toContain('part of the batch');
+  });
+
+  it('disables both Generate buttons and explains why while the indicator waits in the batch', () => {
+    state.generateAllEmpty();
+    const fixture = render();
+
+    expect(generateButtons(fixture).length).toBe(2);
+    expect(generateButtons(fixture).every((button) => button.disabled)).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain(
+      'This indicator is part of the batch that is generating now.',
+    );
+  });
+
+  it('has no detectable accessibility violations while the indicator waits in the batch', async () => {
+    state.generateAllEmpty();
     const fixture = render();
 
     const results = await axe.run(fixture.nativeElement as HTMLElement, {

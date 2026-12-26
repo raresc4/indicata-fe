@@ -1,9 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GenerationBatchApiService } from '../../services/generation-batch-api.service';
 import { IndicatorStateService } from '../../services/indicator-state.service';
 import { UnsavedChangesGuard } from '../../services/unsaved-changes-guard';
 import { INDICATOR_A111_CONTENT } from '../../mocks/indicator-a111.mock';
@@ -236,5 +237,42 @@ describe('IndicatorEditorToolbar generate with unsaved changes', () => {
     generateButton(fixture).click();
 
     expect(generate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('IndicatorEditorToolbar with a running batch', () => {
+  it('disables Generate while the open indicator is waiting in the batch', () => {
+    TestBed.configureTestingModule({
+      imports: [IndicatorEditorToolbar],
+      providers: [provideHttpClient(), IndicatorStateService, UnsavedChangesGuard],
+    });
+    stubIndicatorApi(TestBed.inject(IndicatorApiService));
+    const batchApi = TestBed.inject(GenerationBatchApiService);
+    batchApi.get = () => of(null);
+    batchApi.start = () =>
+      of({
+        batchId: 'batch-1',
+        active: true,
+        total: 1,
+        queued: 1,
+        running: 0,
+        succeeded: 0,
+        failed: 0,
+        items: [{ indicatorId: 'id', code: 'A.1.1.1', status: 'queued', error: null }],
+      });
+    batchApi.watch = () => NEVER;
+    const state = TestBed.inject(IndicatorStateService);
+    state.loadProjectIndicators('project-1');
+    state.selectIndicator('A.1.1.1');
+    state.generateAllEmpty();
+
+    const fixture = TestBed.createComponent(IndicatorEditorToolbar);
+    fixture.componentRef.setInput('code', 'A.1.1.1');
+    fixture.detectChanges();
+    const generate = (
+      Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]
+    ).find((b) => (b.textContent ?? '').trim() === 'Generate');
+
+    expect(generate?.disabled).toBe(true);
   });
 });

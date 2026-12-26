@@ -1,3 +1,4 @@
+import { GenerationBatch, GenerationBatchSummary } from '../models/generation-batch.model';
 import { IndicatorContent } from '../models/indicator-content.model';
 import {
   EvidenceTab,
@@ -35,6 +36,10 @@ export const INITIAL_INDICATOR_SCREEN_STATE: IndicatorScreenState = Object.freez
   generationBackup: null,
   loadFailure: null,
   indicatorLoading: false,
+  batch: null,
+  batchStarting: false,
+  batchFailure: null,
+  batchSummary: null,
 });
 
 export interface IndicatorDetailLoad {
@@ -75,7 +80,14 @@ export type IndicatorAction =
   | { readonly type: 'clearGenerationFailure' }
   | { readonly type: 'finishGenerating'; readonly detail: IndicatorDetailLoad }
   | { readonly type: 'finishSaveVersion'; readonly detail: IndicatorDetailLoad }
-  | { readonly type: 'finishCreateVersion'; readonly detail: IndicatorDetailLoad };
+  | { readonly type: 'finishCreateVersion'; readonly detail: IndicatorDetailLoad }
+  | { readonly type: 'batchReset' }
+  | { readonly type: 'batchStarting' }
+  | { readonly type: 'batchStartFailed'; readonly message: string }
+  | { readonly type: 'batchProgress'; readonly batch: GenerationBatch }
+  | { readonly type: 'batchFinished'; readonly batch: GenerationBatch }
+  | { readonly type: 'dismissBatchSummary' }
+  | { readonly type: 'dismissBatchFailure' };
 
 export function indicatorReducer(
   state: IndicatorScreenState,
@@ -242,7 +254,77 @@ export function indicatorReducer(
             : state.sources,
         versions: action.detail.versions,
       };
+    case 'batchReset':
+      return {
+        ...state,
+        batch: null,
+        batchStarting: false,
+        batchFailure: null,
+        batchSummary: null,
+      };
+    case 'batchStarting':
+      return { ...state, batchStarting: true, batchFailure: null, batchSummary: null };
+    case 'batchStartFailed':
+      return { ...state, batchStarting: false, batchFailure: action.message };
+    case 'batchProgress':
+      return {
+        ...state,
+        tree: withGeneratedRows(state.tree, action.batch),
+        batch: action.batch,
+        batchStarting: false,
+        batchFailure: null,
+      };
+    case 'batchFinished':
+      return {
+        ...state,
+        batch: action.batch,
+        batchStarting: false,
+        batchSummary:
+          state.batchStarting || state.batch?.active === true
+            ? summarizeBatch(action.batch)
+            : state.batchSummary,
+      };
+    case 'dismissBatchSummary':
+      return state.batchSummary === null ? state : { ...state, batchSummary: null };
+    case 'dismissBatchFailure':
+      return state.batchFailure === null ? state : { ...state, batchFailure: null };
   }
+}
+
+function summarizeBatch(batch: GenerationBatch): GenerationBatchSummary {
+  const failure = batch.items.find((item) => item.status === 'failed' && item.error !== null);
+  return {
+    succeeded: batch.succeeded,
+    failed: batch.failed,
+    reason: failure?.error ?? null,
+  };
+}
+
+function withGeneratedRows(
+  tree: readonly IndicatorDomain[],
+  batch: GenerationBatch,
+): readonly IndicatorDomain[] {
+  const generated = new Set(
+    batch.items.filter((item) => item.status === 'succeeded').map((item) => item.code),
+  );
+  if (generated.size === 0) {
+    return tree;
+  }
+  let changed = false;
+  const next = tree.map((domain) => ({
+    ...domain,
+    criteria: domain.criteria.map((criterion) => ({
+      ...criterion,
+      indicators: criterion.indicators.map((row) => {
+        if (row.status !== 'empty' || !generated.has(row.code)) {
+          return row;
+        }
+        changed = true;
+        return { ...row, status: 'draft' as const };
+      }),
+    })),
+  }));
+  return changed ? next : tree;
 }
 
 function withTreeStatus(

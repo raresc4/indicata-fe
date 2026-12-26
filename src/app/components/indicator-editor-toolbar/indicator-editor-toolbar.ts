@@ -57,6 +57,7 @@ export class IndicatorEditorToolbar {
 
   protected readonly saveStatus$ = this.state.saveStatus$;
   protected readonly savesAsNewVersion$ = this.state.savesAsNewVersion$;
+  protected readonly inBatch$ = this.state.activeIndicatorInBatch$;
 
   protected readonly currentVersionLabel$ = combineLatest([
     this.state.activeVersionId$,

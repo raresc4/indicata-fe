@@ -49,6 +49,7 @@ export class IndicatorEditor {
   private readonly unsavedChanges = inject(UnsavedChangesGuard);
 
   protected readonly saveStatus$ = this.state.saveStatus$;
+  protected readonly activeInBatch$ = this.state.activeIndicatorInBatch$;
   protected readonly projectEmpty$ = this.state.projectEmpty$;
 
   protected readonly generationFailure$ = this.state.state$.pipe(

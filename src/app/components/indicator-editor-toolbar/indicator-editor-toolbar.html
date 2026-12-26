@@ -101,7 +101,7 @@
   <button
     type="button"
     class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 focus-visible:ring-offset-surface disabled:bg-surface-container-high disabled:text-on-surface-variant inline-flex items-center gap-1.5 min-h-10 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed"
-    [disabled]="viewToken() === 'generating'"
+    [disabled]="viewToken() === 'generating' || (inBatch$ | async) === true"
     (click)="onGenerate()"
   >
     <svg

@@ -1,4 +1,4 @@
-import { Component, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-indicator-empty-view',
@@ -9,6 +9,7 @@ import { Component, output } from '@angular/core';
   templateUrl: './indicator-empty-view.html',
 })
 export class IndicatorEmptyView {
+  readonly batchPending = input<boolean>(false);
   readonly generate = output<void>();
   readonly uploadSources = output<void>();
 }

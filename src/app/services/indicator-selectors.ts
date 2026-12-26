@@ -5,7 +5,8 @@ import {
   InlineRun,
   isListBlock,
 } from '../models/indicator-content.model';
-import { LoadFailure } from '../models/indicator-screen-state.model';
+import { BatchGenerationView } from '../models/generation-batch.model';
+import { IndicatorScreenState, LoadFailure } from '../models/indicator-screen-state.model';
 import { IndicatorDomain, IndicatorTreeRow } from '../models/indicator-tree.model';
 import { IndicatorStatus, IndicatorTreeStatus } from '../models/indicator.model';
 
@@ -177,4 +178,45 @@ function matchesRow(
     return true;
   }
   return row.code.toLowerCase().includes(needle) || row.title.toLowerCase().includes(needle);
+}
+
+export function countEmptyRows(tree: readonly IndicatorDomain[]): number {
+  return flattenRows(tree).filter((row) => row.status === 'empty').length;
+}
+
+export function batchGenerationView(state: IndicatorScreenState): BatchGenerationView {
+  const batch = state.batch;
+  const running = batch !== null && batch.active;
+  return {
+    emptyCount: countEmptyRows(state.tree),
+    active: state.batchStarting || running,
+    completed: running ? batch.succeeded + batch.failed : 0,
+    total: running ? batch.total : 0,
+    failureMessage: state.batchFailure,
+    summary: state.batchSummary,
+  };
+}
+
+export function batchGenerationViewEquals(a: BatchGenerationView, b: BatchGenerationView): boolean {
+  return (
+    a.emptyCount === b.emptyCount &&
+    a.active === b.active &&
+    a.completed === b.completed &&
+    a.total === b.total &&
+    a.failureMessage === b.failureMessage &&
+    a.summary?.succeeded === b.summary?.succeeded &&
+    a.summary?.failed === b.summary?.failed &&
+    a.summary?.reason === b.summary?.reason
+  );
+}
+
+export function isPendingInBatch(state: IndicatorScreenState, code: string): boolean {
+  const batch = state.batch;
+  return (
+    batch !== null &&
+    batch.active &&
+    batch.items.some(
+      (item) => item.code === code && (item.status === 'queued' || item.status === 'running'),
+    )
+  );
 }

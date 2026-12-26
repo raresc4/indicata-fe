@@ -1,9 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, Observable, Subject, forkJoin, of } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 
+import {
+  BatchGenerationView,
+  GenerationBatch,
+  GenerationBatchEvent,
+} from '../models/generation-batch.model';
 import { IndicatorListItemDto } from '../models/indicator-api.model';
 import { IndicatorContent } from '../models/indicator-content.model';
 import {
@@ -16,6 +21,8 @@ import {
 } from '../models/indicator-screen-state.model';
 import { IndicatorVersion } from '../models/indicator-version.model';
 import { Indicator, IndicatorTreeStatus } from '../models/indicator.model';
+import { apiErrorMessage } from './api-error-message';
+import { GenerationBatchApiService } from './generation-batch-api.service';
 import { buildIndicatorTree, codeToIdMap } from './indicator-api.mapper';
 import {
   IndicatorApiService,
@@ -32,15 +39,26 @@ import {
 import {
   IndicatorViewToken,
   adjacentCode,
+  batchGenerationView,
+  batchGenerationViewEquals,
   contentToPlainText,
+  isPendingInBatch,
   unsourcedCount,
   viewTokenFor,
 } from './indicator-selectors';
 
+const BATCH_RETRY_MS = 2500;
+const BATCH_START_FALLBACK = "Couldn't start generating the indicators. Try again.";
+
 @Injectable({ providedIn: 'root' })
 export class IndicatorStateService {
   private readonly api = inject(IndicatorApiService);
+  private readonly batchApi = inject(GenerationBatchApiService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly reloadedFromBatch = new Set<string>();
+  private batchWatch: Subscription | null = null;
+  private batchRetryTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly generateTrigger = new Subject<GenerationRequest>();
   private readonly flushEdits = new Subject<void>();
@@ -60,6 +78,19 @@ export class IndicatorStateService {
 
   readonly activeIndicator$: Observable<Indicator | null> = this.state$.pipe(
     map((state) => state.activeIndicator),
+    distinctUntilChanged(),
+  );
+
+  readonly batchGeneration$: Observable<BatchGenerationView> = this.state$.pipe(
+    map((state) => batchGenerationView(state)),
+    distinctUntilChanged(batchGenerationViewEquals),
+  );
+
+  readonly activeIndicatorInBatch$: Observable<boolean> = this.state$.pipe(
+    map(
+      (state) =>
+        state.activeIndicator !== null && isPendingInBatch(state, state.activeIndicator.code),
+    ),
     distinctUntilChanged(),
   );
 
@@ -166,6 +197,8 @@ export class IndicatorStateService {
   );
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.stopBatchWatch());
+
     this.generateTrigger
       .pipe(
         switchMap((request) => this.runGeneration(request)),
@@ -197,6 +230,11 @@ export class IndicatorStateService {
   }
 
   loadProjectIndicators(projectId: string): void {
+    if (this.projectId !== projectId) {
+      this.stopBatchWatch();
+      this.reloadedFromBatch.clear();
+      this.dispatch({ type: 'batchReset' });
+    }
     this.projectId = projectId;
     this.projectIdSubject.next(projectId);
     this.dispatch({ type: 'loadStarted', target: 'tree' });
@@ -308,7 +346,10 @@ export class IndicatorStateService {
   generate(code?: string): void {
     const target = code ?? this.snapshot.activeIndicator?.code;
     const indicatorId = target === undefined ? undefined : this.codeToId.get(target);
-    if (this.projectId === null || indicatorId === undefined) {
+    if (this.projectId === null || indicatorId === undefined || target === undefined) {
+      return;
+    }
+    if (isPendingInBatch(this.snapshot, target)) {
       return;
     }
     this.dispatch({ type: 'startGenerating' });
@@ -317,6 +358,47 @@ export class IndicatorStateService {
 
   dismissGenerationFailure(): void {
     this.dispatch({ type: 'clearGenerationFailure' });
+  }
+
+  generateAllEmpty(): void {
+    const projectId = this.projectId;
+    const view = batchGenerationView(this.snapshot);
+    if (projectId === null || view.active || view.emptyCount === 0) {
+      return;
+    }
+    this.dispatch({ type: 'batchStarting' });
+    this.batchApi
+      .start(projectId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (batch) => {
+          if (this.projectId !== projectId) {
+            return;
+          }
+          this.showBatchProgress(batch);
+          this.watchBatch(projectId);
+        },
+        error: (error: unknown) => {
+          if (this.projectId !== projectId) {
+            return;
+          }
+          this.dispatch({
+            type: 'batchStartFailed',
+            message: apiErrorMessage(error, BATCH_START_FALLBACK),
+          });
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.syncBatch(projectId);
+          }
+        },
+      });
+  }
+
+  dismissBatchSummary(): void {
+    this.dispatch({ type: 'dismissBatchSummary' });
+  }
+
+  dismissBatchFailure(): void {
+    this.dispatch({ type: 'dismissBatchFailure' });
   }
 
   saveActiveVersion(): void {
@@ -382,6 +464,127 @@ export class IndicatorStateService {
     }
     this.codeToId = codeToIdMap(outcome.items);
     this.dispatch({ type: 'setTree', tree: buildIndicatorTree(outcome.items) });
+    if (this.projectId !== null) {
+      this.syncBatch(this.projectId);
+    }
+  }
+
+  private syncBatch(projectId: string): void {
+    this.batchApi
+      .get(projectId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (batch) => {
+          if (this.projectId !== projectId || batch === null) {
+            return;
+          }
+          if (batch.active) {
+            this.showBatchProgress(batch);
+            this.watchBatch(projectId);
+          } else if (this.snapshot.batch?.active === true) {
+            this.finishBatch(projectId, batch);
+          }
+        },
+        error: () => {
+          if (this.projectId === projectId && this.snapshot.batch?.active === true) {
+            this.scheduleBatchRetry(projectId);
+          }
+        },
+      });
+  }
+
+  private watchBatch(projectId: string): void {
+    this.stopBatchWatch();
+    this.batchWatch = this.batchApi.watch(projectId).subscribe({
+      next: (event) => this.applyBatchEvent(projectId, event),
+      error: () => this.scheduleBatchRetry(projectId),
+    });
+  }
+
+  private applyBatchEvent(projectId: string, event: GenerationBatchEvent): void {
+    if (this.projectId !== projectId) {
+      return;
+    }
+    if (event.kind === 'progress') {
+      this.showBatchProgress(event.batch);
+      return;
+    }
+    if (event.batch !== null) {
+      this.finishBatch(projectId, event.batch);
+    }
+  }
+
+  private finishBatch(projectId: string, batch: GenerationBatch): void {
+    this.dispatch({ type: 'batchFinished', batch });
+    this.refreshTree(projectId);
+    this.reloadActiveIndicatorFrom(batch);
+  }
+
+  private showBatchProgress(batch: GenerationBatch): void {
+    this.dispatch({ type: 'batchProgress', batch });
+    this.reloadActiveIndicatorFrom(batch);
+  }
+
+  private reloadActiveIndicatorFrom(batch: GenerationBatch): void {
+    const state = this.snapshot;
+    const active = state.activeIndicator;
+    if (active === null || active.status !== 'empty') {
+      return;
+    }
+    if (
+      state.saveStatus === 'dirty' ||
+      state.saveStatus === 'saving' ||
+      state.saveStatus === 'error'
+    ) {
+      return;
+    }
+    const item = batch.items.find((candidate) => candidate.code === active.code);
+    if (item === undefined || (item.status !== 'succeeded' && item.status !== 'failed')) {
+      return;
+    }
+    const key = `${batch.batchId}:${active.code}`;
+    if (this.reloadedFromBatch.has(key)) {
+      return;
+    }
+    this.reloadedFromBatch.add(key);
+    this.selectIndicator(active.code);
+  }
+
+  private refreshTree(projectId: string): void {
+    this.api
+      .getProjectIndicators(projectId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (items) => {
+          if (this.projectId !== projectId) {
+            return;
+          }
+          this.codeToId = codeToIdMap(items);
+          this.dispatch({ type: 'setTree', tree: buildIndicatorTree(items) });
+        },
+        error: () => undefined,
+      });
+  }
+
+  private scheduleBatchRetry(projectId: string): void {
+    if (this.batchRetryTimer !== null) {
+      clearTimeout(this.batchRetryTimer);
+    }
+    this.batchRetryTimer = setTimeout(() => {
+      this.batchRetryTimer = null;
+      if (this.projectId === projectId) {
+        this.syncBatch(projectId);
+      }
+    }, BATCH_RETRY_MS);
+  }
+
+  private stopBatchWatch(): void {
+    this.batchWatch?.unsubscribe();
+    this.batchWatch = null;
+    if (this.batchRetryTimer !== null) {
+      clearTimeout(this.batchRetryTimer);
+      this.batchRetryTimer = null;
+    }
   }
 
   private runLoad(request: LoadRequest): Observable<LoadOutcome> {

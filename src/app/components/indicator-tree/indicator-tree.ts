@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { combineLatest, map, startWith } from 'rxjs';
 
+import { GenerationBatchSummary } from '../../models/generation-batch.model';
 import { IndicatorDomain } from '../../models/indicator-tree.model';
 import { IndicatorTreeStatus } from '../../models/indicator.model';
 import { filterTree } from '../../services/indicator-selectors';
@@ -52,6 +53,7 @@ export class IndicatorTree {
   protected readonly legend = LEGEND;
   protected readonly filterOpen = signal<boolean>(false);
 
+  protected readonly batch$ = this.state.batchGeneration$;
   protected readonly projectEmpty$ = this.state.projectEmpty$;
   protected readonly treeLoading$ = this.state.treeLoading$;
   protected readonly treeFailure$ = this.state.loadFailure$.pipe(
@@ -90,6 +92,20 @@ export class IndicatorTree {
 
   protected onSelect(code: string): void {
     this.unsavedChanges.run(() => this.state.selectIndicator(code));
+  }
+
+  protected generateAll(): void {
+    this.state.generateAllEmpty();
+  }
+
+  protected summaryText(summary: GenerationBatchSummary): string {
+    const noun = summary.succeeded === 1 ? 'indicator' : 'indicators';
+    const failed = summary.failed > 0 ? `, ${summary.failed} failed` : '';
+    const reason =
+      summary.reason === null
+        ? ''
+        : ` Reason: ${summary.reason}${summary.reason.endsWith('.') ? '' : '.'}`;
+    return `Generated ${summary.succeeded} ${noun}${failed}.${reason}`;
   }
 
   protected clearFilters(): void {
