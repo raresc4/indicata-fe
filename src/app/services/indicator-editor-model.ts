@@ -130,7 +130,11 @@ export interface MissingDocNode {
   readonly attrs: MissingDocAttrs;
 }
 
-export type InlineNode = TextNode | CitationNode | MissingDocNode;
+export interface HardBreakNode {
+  readonly type: 'hardBreak';
+}
+
+export type InlineNode = TextNode | CitationNode | MissingDocNode | HardBreakNode;
 
 export type DocNode = SectionHeadingNode | BlockParagraphNode | ListNode;
 
@@ -175,6 +179,9 @@ function textMarksFor(marks: readonly InlineMark[]): readonly TextMarkJson[] {
 }
 
 function runToInlineNode(run: InlineRun): InlineNode {
+  if (run.text === '\n') {
+    return { type: 'hardBreak' };
+  }
   const marks = run.marks ?? [];
   const citation = marks.find((mark): mark is Extract<InlineMark, { type: 'citation' }> => {
     return mark.type === 'citation';
@@ -294,6 +301,9 @@ function marksFromText(marks: readonly TextMarkJson[] | undefined): readonly Inl
 }
 
 function inlineNodeToRun(node: InlineNode): InlineRun {
+  if (node.type === 'hardBreak') {
+    return { text: '\n' };
+  }
   if (node.type === 'citation') {
     return {
       text: node.attrs.label,

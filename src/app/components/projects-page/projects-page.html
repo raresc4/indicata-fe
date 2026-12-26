@@ -13,27 +13,6 @@
               Your evaluation reports, indicator by indicator. Open one to keep working on it.
             </p>
           </div>
-
-          <a
-            routerLink="/new-project"
-            class="bg-primary text-on-primary hover:bg-primary/90 focus-visible:ring-primary/50 focus-visible:ring-offset-background inline-flex min-h-10 items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 5v14" />
-              <path d="M5 12h14" />
-            </svg>
-            New project
-          </a>
         </header>
 
         @for (failure of vm.state.failures; track failure.key) {

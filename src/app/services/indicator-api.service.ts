@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, defer, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 import { environment } from '../../environments/environment';
@@ -95,12 +95,12 @@ export class IndicatorApiService {
     versionId: string,
     content: IndicatorContent,
   ): Observable<IndicatorDetail> {
-    return this.http
-      .put<RawIndicatorDetail>(
+    return defer(() =>
+      this.http.put<RawIndicatorDetail>(
         `${this.projectIndicatorsUrl(projectId)}/${indicatorId}/versions/${versionId}`,
         { content: indicatorContentToHtml(content) },
-      )
-      .pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
+      ),
+    ).pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
   }
 
   createVersion(
@@ -108,11 +108,12 @@ export class IndicatorApiService {
     indicatorId: string,
     content: IndicatorContent,
   ): Observable<IndicatorDetail> {
-    return this.http
-      .post<RawIndicatorDetail>(`${this.projectIndicatorsUrl(projectId)}/${indicatorId}/versions`, {
-        content: indicatorContentToHtml(content),
-      })
-      .pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
+    return defer(() =>
+      this.http.post<RawIndicatorDetail>(
+        `${this.projectIndicatorsUrl(projectId)}/${indicatorId}/versions`,
+        { content: indicatorContentToHtml(content) },
+      ),
+    ).pipe(map(toIndicatorDetailDto), map(mapIndicatorDetail));
   }
 
   rewrite(code: string, selection: string): Observable<string> {

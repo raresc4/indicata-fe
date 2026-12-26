@@ -11,6 +11,7 @@ import { IndicatorSource } from '../models/indicator-source.model';
 import { IndicatorDomain } from '../models/indicator-tree.model';
 import { IndicatorVersion } from '../models/indicator-version.model';
 import { Indicator, IndicatorTreeStatus } from '../models/indicator.model';
+import { backendStatusToTreeStatus } from './indicator-api.mapper';
 
 export const INITIAL_INDICATOR_SCREEN_STATE: IndicatorScreenState = Object.freeze({
   tree: [],
@@ -94,6 +95,7 @@ export function indicatorReducer(
     case 'loadIndicator':
       return {
         ...state,
+        tree: withTreeStatus(state.tree, action.detail.indicator),
         loadFailure: null,
         indicatorLoading: false,
         activeIndicator: action.detail.indicator,
@@ -177,12 +179,14 @@ export function indicatorReducer(
         return { ...state, generationFailure: action.failure };
       }
       const restored = backup.activeIndicator;
+      const restoredIndicator =
+        restored !== null && action.failure === 'providerUnavailable'
+          ? { ...restored, status: 'failed' as const }
+          : restored;
       return {
         ...state,
-        activeIndicator:
-          restored !== null && action.failure === 'providerUnavailable'
-            ? { ...restored, status: 'failed' }
-            : restored,
+        tree: withTreeStatus(state.tree, restoredIndicator),
+        activeIndicator: restoredIndicator,
         activeVersionId: backup.activeVersionId,
         content: backup.content,
         saveStatus: backup.saveStatus,
@@ -195,6 +199,7 @@ export function indicatorReducer(
     case 'finishGenerating':
       return {
         ...state,
+        tree: withTreeStatus(state.tree, action.detail.indicator),
         activeIndicator: action.detail.indicator,
         activeVersionId: action.detail.currentVersionId,
         currentVersionId: action.detail.currentVersionId,
@@ -212,6 +217,7 @@ export function indicatorReducer(
     case 'finishCreateVersion':
       return {
         ...state,
+        tree: withTreeStatus(state.tree, action.detail.indicator),
         activeIndicator: action.detail.indicator,
         activeVersionId: action.detail.currentVersionId,
         currentVersionId: action.detail.currentVersionId,
@@ -225,6 +231,7 @@ export function indicatorReducer(
     case 'finishSaveVersion':
       return {
         ...state,
+        tree: withTreeStatus(state.tree, action.detail.indicator),
         activeIndicator: action.detail.indicator,
         currentVersionId: action.detail.currentVersionId,
         currentVersionContent: action.detail.currentVersionContent,
@@ -236,6 +243,31 @@ export function indicatorReducer(
         versions: action.detail.versions,
       };
   }
+}
+
+function withTreeStatus(
+  tree: readonly IndicatorDomain[],
+  indicator: Indicator | null,
+): readonly IndicatorDomain[] {
+  if (indicator === null) {
+    return tree;
+  }
+  const status = backendStatusToTreeStatus(indicator.status);
+  let changed = false;
+  const next = tree.map((domain) => ({
+    ...domain,
+    criteria: domain.criteria.map((criterion) => ({
+      ...criterion,
+      indicators: criterion.indicators.map((row) => {
+        if (row.code !== indicator.code || row.status === status) {
+          return row;
+        }
+        changed = true;
+        return { ...row, status };
+      }),
+    })),
+  }));
+  return changed ? next : tree;
 }
 
 function toggleId(ids: readonly string[], id: string): readonly string[] {
